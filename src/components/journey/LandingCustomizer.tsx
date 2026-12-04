@@ -9,6 +9,7 @@ export function LandingCustomizer({ style, books, onApply, onReset }: { style: L
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [understood, setUnderstood] = useState<string[]>([]);
+  const [skipped, setSkipped] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const panel = useRef<HTMLDivElement>(null);
   const customized = JSON.stringify({ ...style, prompt: '' }) !== JSON.stringify(DEFAULT_LANDING);
@@ -29,8 +30,9 @@ export function LandingCustomizer({ style, books, onApply, onReset }: { style: L
     setBusy(true);
     try {
       const result = await customizeLanding(prompt, books, style);
-      if (result.ignored) { setUnderstood([]); setNote('I couldn’t match that to a look yet. Try a mood (monsoon, sunset, night, forest, ocean, pastel, desert), a font (modern, handwritten), a headline in quotes, or a trip name.'); return; }
-      onApply(result.style); setUnderstood(result.understood); setNote('');
+      if (result.ignored) { setUnderstood([]); setSkipped([]); setNote('I couldn’t match that to a look yet. Try a mood (monsoon, sunset, night, forest, ocean, pastel, desert), a font (modern, handwritten), a headline in quotes, or a trip name.'); return; }
+      if (result.understood.length) onApply(result.style);
+      setUnderstood(result.understood); setSkipped(result.skipped); setNote('');
     } finally { setBusy(false); }
   }
   return <>
@@ -50,11 +52,12 @@ export function LandingCustomizer({ style, books, onApply, onReset }: { style: L
         <div className="landing-customizer-chips">{suggestions.map(s => <button type="button" key={s} onClick={() => { setDraft(s); void apply(s); }}>{s}</button>)}</div>
         <div className="landing-customizer-actions">
           <Button variant="journal" type="submit" disabled={!draft.trim() || busy}><Sparkles />{busy ? 'Styling…' : 'Apply'}</Button>
-          {customized && <Button variant="journalIcon" type="button" onClick={() => { onReset(); setUnderstood(['Back to the original look']); setDraft(''); setNote(''); }}><RotateCcw />Reset</Button>}
+          {customized && <Button variant="journalIcon" type="button" onClick={() => { onReset(); setUnderstood(['Back to the original look']); setSkipped([]); setDraft(''); setNote(''); }}><RotateCcw />Reset</Button>}
         </div>
       </form>
       {note && <p className="landing-customizer-note" role="status">{note}</p>}
-      {understood.length > 0 && <ul className="landing-customizer-understood" aria-live="polite">{understood.map(line => <li key={line}>{line}</li>)}</ul>}
+      {understood.length > 0 && <ul className="landing-customizer-understood" aria-live="polite">{understood.map(line => <li key={line} className={line.startsWith('Kept') ? 'kept' : undefined}>{line}</li>)}</ul>}
+      {skipped.length > 0 && <div className="landing-customizer-skipped" aria-live="polite"><p>Couldn’t do exactly</p><ul>{skipped.map(line => <li key={line}>{line}</li>)}</ul></div>}
     </div>}
   </>;
 }

@@ -78,7 +78,7 @@ const RESET_WORDS = ['reset', 'default', 'original', 'start over', 'undo'];
 const STOP = new Set(['my', 'the', 'a', 'an', 'and', 'trip', 'trips', 'journey', 'book', 'feature', 'featuring', 'show', 'with', 'make', 'it', 'to', 'of', 'in', 'on', 'for', 'me', 'page', 'landing', 'theme', 'themed', 'vibe', 'vibes', 'look', 'like', 'more', 'less', 'please', 'from', 'about', 'want', 'can', 'you', 'all', 'our', 'we', 'i']);
 
 export interface BookRef { id: string; name: string; places: { region?: string; location: string; country: string; place: string }[] }
-export interface PromptResult { style: LandingStyle; understood: string[]; ignored: boolean }
+export interface PromptResult { style: LandingStyle; understood: string[]; skipped: string[]; ignored: boolean }
 
 const words = (text: string) => text.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
 function hasWord(tokens: Set<string>, phrase: string, raw: string) { return phrase.includes(' ') ? raw.includes(phrase) : tokens.has(phrase); }
@@ -91,16 +91,60 @@ function score<K extends string>(table: Record<K, string[]>, tokens: Set<string>
   return best;
 }
 function clip(text: string, max: number) { const t = text.trim().replace(/\s+/g, ' '); return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t; }
+const stripQuotes = (t: string) => t.trim().replace(/^["“'‘]+|["”'’]+$/g, '').trim();
 
-// "headline: X" / "tagline: X", or quoted text (first quote = headline, second = tagline).
-function extractCopy(prompt: string): { headline: string; tagline: string } {
-  const labelled = (label: string) => prompt.match(new RegExp(`(?:${label})\\s*[:=]\\s*["“']?([^"”'\\n]+?)["”']?(?=\\s*(?:,|;|\\.\\s|\\n|$|headline|title|tagline|subtitle))`, 'i'))?.[1] ?? '';
-  let headline = labelled('headline|title|heading');
-  let tagline = labelled('tagline|subtitle|subheading');
-  const quoted = [...prompt.matchAll(/["“]([^"”]{2,140})["”]/g)].map(m => m[1]!).filter(q => q !== headline && q !== tagline);
-  if (!headline && quoted.length) headline = quoted.shift()!;
-  if (!tagline && quoted.length) tagline = quoted.shift()!;
-  return { headline: clip(headline, 60), tagline: clip(tagline, 140) };
+// Named fonts we can't load, mapped to the closest look we have.
+const FONT_NAMES: [string, LandingFont][] = [
+  ['comic sans', 'handwritten'], ['papyrus', 'handwritten'], ['brush script', 'handwritten'], ['caveat', 'handwritten'],
+  ['times new roman', 'classic'], ['times', 'classic'], ['georgia', 'classic'], ['garamond', 'classic'], ['playfair', 'classic'], ['baskerville', 'classic'],
+  ['helvetica', 'modern'], ['arial', 'modern'], ['roboto', 'modern'], ['inter', 'modern'], ['futura', 'modern'], ['montserrat', 'modern'], ['poppins', 'modern'], ['open sans', 'modern'], ['lato', 'modern'], ['dm sans', 'modern'],
+];
+// Colours with no theme of their own, mapped to the nearest theme.
+const NEAR_COLOURS: [string, LandingTheme][] = [
+  ['purple', 'blossom'], ['violet', 'blossom'], ['lavender', 'blossom'], ['lilac', 'blossom'],
+  ['red', 'desert'], ['brown', 'desert'], ['rust', 'desert'],
+  ['yellow', 'sunset'], ['gold', 'sunset'], ['peach', 'sunset'],
+  ['black', 'night'], ['navy', 'night'],
+  ['teal', 'ocean'], ['turquoise', 'ocean'], ['aqua', 'ocean'],
+  ['light mode', 'journal'], ['white', 'journal'], ['cream', 'journal'], ['beige', 'journal'],
+];
+// Things people ask for that this version can't do. Said out loud instead of dropped.
+const UNSUPPORTED: [string[], string][] = [
+  [['bigger', 'smaller', 'big', 'huge', 'tiny', 'size', 'larger', 'font size'], 'Text size can’t be changed yet'],
+  [['layout', 'move', 'column', 'columns', 'sidebar', 'rearrange', 'grid'], 'Layout changes aren’t possible yet'],
+  [['photo', 'image', 'picture', 'video', 'gif', 'wallpaper'], 'Your own photo as the background isn’t possible yet'],
+  [['music', 'sound', 'audio', 'song'], 'Music and sound aren’t supported'],
+  [['logo'], 'The logo can’t be changed'],
+  [['emoji', 'emojis'], 'Emoji decorations aren’t supported'],
+  [['confetti', 'sparkles', 'glitter', 'snow'], 'Only the built-in background effects are available'],
+];
+
+const LABEL_END = String.raw`(?=\s*(?:,|;|\.(?:\s|$)|!|\n|$|\s+(?:and|but|with|plus|also|then)\s+(?:use|make|set|change|feature|font|theme|background|a|an|the|tagline|subtitle|headline|title|dark|light|some)\b|\s+(?:tagline|subtitle|headline)\b))`;
+function labelled(text: string, labels: string): { value: string; span: string } {
+  const re = new RegExp(String.raw`\b(?:${labels})\b(?:\s+(?:that|which))?(?:\s+(?:says|say|reads|read|saying|reading|of|to|as|is|be|should\s+say|should\s+read))?\s*[:=]?\s*("[^"]+"?|“[^”]+”?|.+?)${LABEL_END}`, 'i');
+  const m = text.match(re);
+  return m ? { value: stripQuotes(m[1]!), span: m[0] } : { value: '', span: '' };
+}
+
+interface Copy { headline: string; tagline: string; spans: string[]; notes: string[]; clearHeadline: boolean; clearTagline: boolean; clearFeatured: boolean }
+// Headline/tagline from "headline that says X", "headline: X", "call it X", or quoted text
+// (first quote = headline, second = tagline).
+function extractCopy(prompt: string): Copy {
+  const notes: string[] = [];
+  const clear = (what: string) => new RegExp(String.raw`\b(?:no|remove|clear|drop|delete|without|lose)\s+(?:the\s+)?(?:custom\s+)?(?:${what})\b`, 'i').test(prompt);
+  const clearHeadline = clear('headline|title|heading'); const clearTagline = clear('tagline|subtitle|subheading'); const clearFeatured = clear('feature|featured|featuring|featured trip|featured book');
+  const h = clearHeadline ? { value: '', span: '' } : labelled(prompt, 'headline|title|heading|call\\s+it|name\\s+it');
+  const t = clearTagline ? { value: '', span: '' } : labelled(prompt, 'tagline|tag\\s+line|subtitle|subheading');
+  let headline = h.value; let tagline = t.value;
+  const spans = [h.span, t.span].filter(Boolean);
+  const rest = spans.reduce((acc, sp) => acc.replace(sp, ' '), prompt);
+  const quoted = [...rest.matchAll(/["“]([^"”]{2,})(?:["”]|$)/g)].map(m => m[1]!.trim());
+  for (const q of [...rest.matchAll(/["“][^"”]{2,}(?:["”]|$)/g)]) spans.push(q[0]);
+  if (!headline && !clearHeadline && quoted.length) headline = quoted.shift()!;
+  if (!tagline && !clearTagline && quoted.length) tagline = quoted.shift()!;
+  if (headline.length > 60) notes.push('Headline shortened to 60 characters (the most that fits)');
+  if (tagline.length > 140) notes.push('Tagline shortened to 140 characters');
+  return { headline: clip(headline, 60), tagline: clip(tagline, 140), spans, notes, clearHeadline, clearTagline, clearFeatured };
 }
 
 // Pick the book whose name or places best match the prompt's words.
@@ -117,33 +161,65 @@ export function matchBook(prompt: string, books: BookRef[]): BookRef | null {
   return best;
 }
 
+const titleCase = (s: string) => s.replace(/\b\w/g, c => c.toUpperCase());
+
 export function mapPromptToLanding(prompt: string, books: BookRef[], current: LandingStyle = DEFAULT_LANDING): PromptResult {
   const text = prompt.trim().slice(0, 400);
   const raw = text.toLowerCase();
   const tokens = new Set(words(text));
   if (RESET_WORDS.some(w => hasWord(tokens, w, raw)) && text.split(/\s+/).length <= 6) {
-    return { style: DEFAULT_LANDING, understood: ['Back to the original look'], ignored: false };
+    return { style: DEFAULT_LANDING, understood: ['Back to the original look'], skipped: [], ignored: false };
   }
-  const understood: string[] = [];
+  const understood: string[] = []; const skipped: string[] = []; const kept: string[] = [];
   const next: LandingStyle = { ...current, prompt: text };
-  // Quoted copy shouldn't drive the theme ("Rainy days" as a headline is still a headline).
+  // Headline/tagline wording shouldn't drive the theme ("Rainy days" as a headline is still a headline).
   const copy = extractCopy(text);
-  const styleRaw = raw.replace(/["“][^"”]*["”]/g, ' ');
-  const styleTokens = new Set(words(styleRaw));
+  let styleRaw = copy.spans.reduce((acc, sp) => acc.replace(sp.toLowerCase(), ' '), raw);
+  skipped.push(...copy.notes);
 
-  const theme = score(THEME_WORDS, styleTokens, styleRaw);
+  // Named fonts first, so "comic sans" doesn't read as the word "sans".
+  let font: LandingFont | null = null;
+  for (const [name, closest] of FONT_NAMES) {
+    if (new RegExp(String.raw`\b${name}\b`).test(styleRaw)) {
+      font = closest; styleRaw = styleRaw.replace(new RegExp(String.raw`\b${name}\b`, 'g'), ' ');
+      if (name !== 'caveat' && name !== 'dm sans') skipped.push(`${titleCase(name)} isn’t available. Used the closest: ${FONT_LABELS[closest]}`);
+      break;
+    }
+  }
+  let styleTokens = new Set(words(styleRaw));
+
+  let theme: LandingTheme | null = score(THEME_WORDS, styleTokens, styleRaw);
+  if (!theme) {
+    const near = NEAR_COLOURS.find(([c]) => hasWord(styleTokens, c, styleRaw));
+    if (near) { theme = near[1]; skipped.push(near[1] === 'journal' ? `${titleCase(near[0])}: used the original light look` : `No ${near[0]} theme yet. Used the closest: ${THEME_LABELS[near[1]]}`); }
+  }
   if (theme) { next.theme = theme; next.hero = THEME_HERO[theme]; understood.push(`Theme: ${THEME_LABELS[theme]}`); }
   const hero = score(HERO_WORDS, styleTokens, styleRaw);
   if (hero && (!theme || hero !== THEME_HERO[theme])) { next.hero = hero; understood.push(`Background: ${HERO_LABELS[hero]}`); }
   else if (theme) understood.push(`Background: ${HERO_LABELS[next.hero]}`);
-  const font = score(FONT_WORDS, styleTokens, styleRaw);
+  font ??= score(FONT_WORDS, styleTokens, styleRaw);
   if (font) { next.font = font; understood.push(`Font: ${FONT_LABELS[font]}`); }
-  if (copy.headline) { next.headline = copy.headline; understood.push(`Headline: “${copy.headline}”`); }
-  if (copy.tagline) { next.tagline = copy.tagline; understood.push(`Tagline: “${copy.tagline}”`); }
-  const book = matchBook(styleRaw, books);
-  if (book) { next.featuredBookId = book.id; understood.push(`Featuring: ${book.name}`); }
+  else if (/\b(?:font|typeface|lettering)\b/.test(styleRaw)) skipped.push('Couldn’t tell which font. Try classic, modern or handwritten');
 
-  return { style: landingStyleSchema.parse(next), understood, ignored: understood.length === 0 };
+  if (copy.clearHeadline && current.headline) { next.headline = ''; understood.push('Headline: back to your greeting'); }
+  else if (copy.headline) { next.headline = copy.headline; understood.push(`Headline: “${copy.headline}”`); }
+  else if (current.headline) kept.push(`Kept headline “${current.headline}” (say “no headline” to remove it)`);
+  if (copy.clearTagline && current.tagline) { next.tagline = ''; understood.push('Tagline: removed'); }
+  else if (copy.tagline) { next.tagline = copy.tagline; understood.push(`Tagline: “${copy.tagline}”`); }
+  else if (current.tagline) kept.push(`Kept tagline “${current.tagline}”`);
+  if (/\b(?:headline|title|tagline|subtitle)\b/.test(raw) && !copy.headline && !copy.tagline && !copy.clearHeadline && !copy.clearTagline) skipped.push('Couldn’t find the wording. Put it in quotes, like headline "Chasing light"');
+
+  const book = copy.clearFeatured ? null : matchBook(styleRaw, books);
+  if (copy.clearFeatured && current.featuredBookId) { next.featuredBookId = ''; understood.push('Featuring: none'); }
+  else if (book) { next.featuredBookId = book.id; understood.push(`Featuring: ${book.name}`); }
+  else if (!copy.clearFeatured && /\bfeatur/.test(raw) && books.length) skipped.push('Couldn’t tell which trip to feature. Use a word from its name');
+  else if (!copy.clearFeatured && /\bfeatur/.test(raw)) skipped.push('No journey books yet to feature');
+
+  styleTokens = new Set(words(styleRaw));
+  for (const [list, note] of UNSUPPORTED) if (list.some(w => hasWord(styleTokens, w, styleRaw))) skipped.push(note);
+
+  const changed = understood.length > 0;
+  return { style: landingStyleSchema.parse(next), understood: changed ? [...understood, ...kept] : understood, skipped, ignored: !changed && skipped.length === 0 };
 }
 
 // ---------------------------------------------------------------------------
@@ -162,7 +238,7 @@ export async function customizeLanding(prompt: string, books: BookRef[], current
       const reply = replySchema.parse(await res.json());
       const style = landingStyleSchema.parse({ ...current, ...reply.style, prompt });
       if (style.featuredBookId && !books.some(b => b.id === style.featuredBookId)) style.featuredBookId = '';
-      return { style, understood: reply.understood, ignored: false };
+      return { style, understood: reply.understood, skipped: [], ignored: false };
     }
   } catch { /* offline, no server, or a bad reply: use the on-device mapper */ }
   return mapPromptToLanding(prompt, books, current);

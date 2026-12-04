@@ -69,7 +69,7 @@ function Welcome() {
     </section> : me ? <section className="welcome-hero personal-hero">
       <div className="landing-hero-fx" aria-hidden="true" />
       <div className="personal-hero-copy">
-        <p className="welcome-eyebrow"><span /> {featured ? `FEATURING ${featured.name.toUpperCase()}` : 'WELCOME BACK'}</p>
+        <p className="welcome-eyebrow"><span /> {[look.headline && me.name ? `Hi, ${me.name}` : featured ? '' : 'Welcome back', featured ? `Featuring ${featured.name}` : ''].filter(Boolean).join(' · ').toUpperCase()}</p>
         <h1>{look.headline ? look.headline : me.name ? <>Hi, {me.name}<span className="text-primary">.</span></> : <>Your little world<span className="text-primary">.</span></>}</h1>
         <h2>{me.visitedPlaces ? <>{me.visitedPlaces} {me.visitedPlaces === 1 ? 'place' : 'places'} across <em>{me.visitedCountries} {me.visitedCountries === 1 ? 'country' : 'countries'}</em>.</> : <>Your first <em>stamp</em> is waiting.</>}</h2>
         {me.visitedPlaces > 0 ? <dl className="personal-stats">

@@ -147,3 +147,12 @@
   .welcome-page[data-landing-font="handwritten"] .welcome-hero h1 { font-size: 54px; }
   .welcome-page[data-landing-font="handwritten"] .welcome-hero h2 { font-size: 44px; }
 }
+
+/* What the prompt couldn't do (T-024) and what it kept (T-025). */
+.landing-customizer-understood li.kept { color: var(--muted-foreground); }
+.landing-customizer-understood li.kept::before { content: "•"; color: var(--muted-foreground); }
+.landing-customizer-skipped { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: color-mix(in oklch, var(--primary) 8%, var(--background)); border: 1px solid color-mix(in oklch, var(--primary) 25%, var(--border)); font-size: 12px; line-height: 1.45; }
+.landing-customizer-skipped p { font-weight: 600; margin-bottom: 4px; }
+.landing-customizer-skipped ul { display: grid; gap: 3px; }
+.landing-customizer-skipped li { display: flex; gap: 7px; align-items: baseline; }
+.landing-customizer-skipped li::before { content: "–"; color: var(--primary); font-weight: 700; }

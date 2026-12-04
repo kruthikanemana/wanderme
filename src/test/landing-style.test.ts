@@ -54,3 +54,41 @@ describe('landingFromPrompt (server, AI off)', () => {
     expect((await landingFromPrompt({ prompt: '' }, {})).status).toBe(400);
   });
 });
+
+describe('tester run 3 fixes', () => {
+  it('T-024: unquoted headline, unknown font and size are handled out loud', () => {
+    const r = mapPromptToLanding("dark mode with a big headline that says Asha's Wanderings and use comic sans", books);
+    expect(r.style.theme).toBe('night');
+    expect(r.style.headline).toBe("Asha's Wanderings");
+    expect(r.style.font).toBe('handwritten');
+    expect(r.skipped.join(' ')).toMatch(/Comic Sans isn’t available/);
+    expect(r.skipped.join(' ')).toMatch(/Text size/);
+  });
+  it('T-024: colours without a theme say which theme was used', () => {
+    const r = mapPromptToLanding('make it purple', books);
+    expect(r.style.theme).toBe('blossom');
+    expect(r.skipped[0]).toMatch(/No purple theme yet/);
+  });
+  it('T-024: only unsupported asks is not "ignored" and changes nothing', () => {
+    const r = mapPromptToLanding('add music', books);
+    expect(r.ignored).toBe(false); expect(r.understood).toEqual([]); expect(r.skipped[0]).toMatch(/Music/);
+  });
+  it('T-025: later prompts say the headline was kept, and it can be removed', () => {
+    const first = mapPromptToLanding('Golden sunset, headline "Chasing light"', books).style;
+    const second = mapPromptToLanding('make it pink', books, first);
+    expect(second.style.headline).toBe('Chasing light');
+    expect(second.understood.join(' ')).toMatch(/Kept headline/);
+    const third = mapPromptToLanding('no headline', books, second.style);
+    expect(third.style.headline).toBe('');
+  });
+  it('T-026: long headlines are trimmed with an ellipsis and a note', () => {
+    const r = mapPromptToLanding(`headline "${'Wandering '.repeat(30)}"`, books);
+    expect(r.style.headline.length).toBe(60);
+    expect(r.style.headline.endsWith('…')).toBe(true);
+    expect(r.skipped.join(' ')).toMatch(/60 characters/);
+  });
+  it('still takes a labelled headline with quotes and other settings', () => {
+    const r = mapPromptToLanding('starry night, headline: Out past midnight, handwritten', books);
+    expect(r.style.headline).toBe('Out past midnight'); expect(r.style.font).toBe('handwritten');
+  });
+});
