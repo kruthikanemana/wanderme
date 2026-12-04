@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { createFileRoute, Navigate, useLocation } from '@tanstack/react-router';
-import { ArrowRight, BookOpen, CalendarDays, Earth, Heart, MapPin, Sparkles, Stamp, Users } from 'lucide-react';
+import { ArrowRight, BookOpen, CalendarDays, Earth, Heart, MapPin, Plus, Sparkles, Stamp, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TravelerGroup } from '@/components/journey/Traveler';
 import { Traveler } from '@/components/journey/Traveler';
@@ -48,7 +48,7 @@ function Welcome() {
   }
   const recent = library.books.flatMap(book => book.places.map(place => ({ place, book }))).slice(-4).reverse();
   return <main className="welcome-page">
-    <header className="welcome-nav"><div className="brand"><MapPin /><span className="brand-word">WanderMe<span className="text-primary">.</span></span></div><span className="welcome-nav-note">{me?.name ? `${me.name}’s little world` : 'A world of little memories'}</span><Button variant="ghost" onClick={() => setOnboarding(me ? 'planning' : 'visited')}>{me ? 'Plan a Trip' : 'Create Your Own'} <ArrowRight /></Button></header>
+    <header className="welcome-nav"><div className="brand"><MapPin /><span className="brand-word">WanderMe<span className="text-primary">.</span></span></div><span className="welcome-nav-note">{me?.name ? `${me.name}’s little world` : 'A world of little memories'}</span>{!askName && <Button variant="ghost" onClick={() => openBook('sample')}>See the sample <ArrowRight /></Button>}</header>
     {askName ? <section className="welcome-hero name-hero">
       <img className="welcome-hero-image" src={journal} alt="" />
       <form className="name-card" onSubmit={event => { event.preventDefault(); setNameError(saveName(nameDraft) ?? ''); }}>
@@ -73,8 +73,6 @@ function Welcome() {
         {me.countryNames.length > 0 && <p className="personal-countries">{me.countryNames.join(' · ')}</p>}
         <div className="welcome-actions">
           {me.latest ? <Button variant="journal" onClick={() => openSaved(me.latest!.id)}><BookOpen />Continue {me.latest.name}<ArrowRight /></Button> : <Button variant="journal" onClick={() => setOnboarding('visited')}><Stamp />Start my journey book<ArrowRight /></Button>}
-          <Button variant="journalIcon" onClick={() => setOnboarding('planning')}><CalendarDays />Plan a Trip</Button>
-          {me.latest ? <Button variant="journalIcon" onClick={() => setOnboarding('visited')}><Stamp />Add Past Trips</Button> : <Button variant="journalIcon" onClick={() => openBook('sample')}><BookOpen />See the sample</Button>}
         </div>
       </div>
       <aside className="personal-card" aria-label="Your traveler">
@@ -89,10 +87,10 @@ function Welcome() {
       </aside>
     </section> : <section className="welcome-hero">
       <img className="welcome-hero-image" src={journal} alt="An open travel journal with beach photographs, sketches and a seashell" />
-      <div className="welcome-hero-copy"><p className="welcome-eyebrow"><span /> FOR THE PLACES THAT STAY WITH YOU</p><h1>WanderMe<span className="text-primary">.</span></h1><h2>Your travels,<br />mapped like a <em>story.</em></h2><p className="welcome-subtitle">Favorite cafes. Barefoot beaches. Beautiful wrong turns.<br className="desktop-break" /> Collect your little discoveries, and share them with friends.</p><div className="welcome-actions"><Button variant="journal" onClick={() => openBook('sample')}><BookOpen />Open Journey Book<ArrowRight /></Button><Button variant="journalIcon" onClick={() => setOnboarding('visited')}><Sparkles />Create Your Own</Button></div><p className="welcome-small"><Heart /> A little curiosity is all you need.</p></div>
+      <div className="welcome-hero-copy"><p className="welcome-eyebrow"><span /> FOR THE PLACES THAT STAY WITH YOU</p><h1>WanderMe<span className="text-primary">.</span></h1><h2>Your travels,<br />mapped like a <em>story.</em></h2><p className="welcome-subtitle">Favorite cafes. Barefoot beaches. Beautiful wrong turns.<br className="desktop-break" /> Collect your little discoveries, and share them with friends.</p><div className="welcome-actions"><Button variant="journal" onClick={() => openBook('sample')}><BookOpen />Open Journey Book<ArrowRight /></Button><Button variant="journalIcon" onClick={() => setOnboarding('visited')}><Plus />Start your own</Button></div><p className="welcome-small"><Heart /> A little curiosity is all you need.</p></div>
       <div className="welcome-book-signature"><Traveler /><span>One little traveler.<br /><em>A whole world of stories.</em></span></div>
     </section>}
-    <BookLibrary books={library.books} loaded={library.loaded} error={library.error} update={library.update} onCreate={kind => setOnboarding(kind)} />
+    {!askName && <BookLibrary books={library.books} loaded={library.loaded} error={library.error} update={library.update} onCreate={kind => setOnboarding(kind)} />}
     {recent.length ? <section className="welcome-postcards"><div className="welcome-postcards-heading"><span className="overview-eyebrow">LATEST PAGES IN YOUR BOOKS</span><p>Some places are too good to forget.</p></div><div className="welcome-postcard-list">{recent.map(({ place, book }) => <Button variant="journeyItem" className="welcome-postcard" key={`${book.id}-${place.id}`} onClick={() => { void navigate({ to: '/journey/$bookId', params: { bookId: book.id }, search: { mode: 'creator', region: place.region || place.location, country: place.country, book: '', action: '' } }); }}>{place.photo ? <img src={place.photo} alt={place.place} /> : <span className="postcard-blank"><Earth /></span>}<span><small>{book.name}</small><b>{place.place}</b></span><ArrowRight /></Button>)}</div></section>
     : <section className="welcome-postcards"><div className="welcome-postcards-heading"><span className="overview-eyebrow">PAGES FROM THE SAMPLE JOURNEY</span><p>Some places are too good to forget.</p></div><div className="welcome-postcard-list">{memories.map((place, i) => <Button variant="journeyItem" className="welcome-postcard" key={place.id} onClick={() => { void navigate({ to: '/journey', search: { mode: 'sample', region: place.location, country: place.country, book: '', action: '' } }); }}><img src={place.photo} alt={place.place} /><span><small>0{i + 1} / {place.country}</small><b>{place.location}</b></span><ArrowRight /></Button>)}</div></section>}
     <footer className="welcome-footer"><span>Made for wandering. Kept for remembering.</span><span>WanderMe · Your little world</span></footer>

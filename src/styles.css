@@ -890,3 +890,72 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .globe-journal .log-place-card { max-height: calc(100dvh - 306px); }
   .globe-journal.memory-open .map-controls { top: 290px; }
 }
+
+/* ── UI polish pass (Dec 2026). Motion follows Emil Kowalski's guidance: strong ease-out for entrances,
+   ease-in-out for on-screen movement, UI under 300ms, never scale from 0, one entrance per container. ── */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --map-veil: oklch(0.97 0.01 85);
+}
+
+/* Press feedback on every button: subtle, fast, scales its contents too. */
+button, [role="button"], a.inline-flex { transition: transform 160ms var(--ease-out), background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease; }
+button:not(:disabled):active, [role="button"]:active, a.inline-flex:active { transform: scale(0.97); }
+
+/* Landing: the name card and the welcome-back copy arrive as one wave (seen once per visit, so it may take its time). */
+@media (prefers-reduced-motion: no-preference) {
+  .name-card > *, .personal-hero-copy > * { animation: rise-in 560ms var(--ease-out) both; }
+  .name-card > :nth-child(2), .personal-hero-copy > :nth-child(2) { animation-delay: 70ms; }
+  .name-card > :nth-child(3), .personal-hero-copy > :nth-child(3) { animation-delay: 130ms; }
+  .name-card > :nth-child(n+4), .personal-hero-copy > :nth-child(n+4) { animation-delay: 180ms; }
+  .personal-card { animation: settle-in 640ms var(--ease-out) 120ms both; }
+  .name-hero .welcome-hero-image { animation: settle-in 900ms var(--ease-out) both; }
+}
+@keyframes rise-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes settle-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+
+/* Book cards lift on hover (pointer devices only: touch fires false hovers). */
+@media (hover: hover) and (pointer: fine) {
+  .book-library-card { transition: transform 220ms var(--ease-out), box-shadow 220ms var(--ease-out); }
+  .book-library-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-floating); }
+}
+
+/* Globe: region and place markers arrive with the camera, once per level change. */
+@media (prefers-reduced-motion: no-preference) {
+  .globe-group-marker.is-entering > *, .memory-marker.is-entering > * { animation: marker-in 420ms var(--ease-out) var(--enter-delay, 0ms) both; }
+}
+@keyframes marker-in { from { opacity: 0; transform: translateY(10px) scale(0.94); } }
+@media (hover: hover) and (pointer: fine) {
+  .globe-badge { transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out); }
+  .globe-badge:hover { transform: translateY(-2px); box-shadow: var(--shadow-floating); }
+}
+
+/* Memory card: a postcard. Category chip and verdict stamp sit on the photo; Next shows where you are going. */
+.desktop-memory-panel { animation: panel-in 300ms var(--ease-out); display: flex; flex-direction: column; }
+.desktop-memory-panel .memory-body { display: flex; flex-direction: column; flex: 1; }
+.desktop-memory-panel .memory-footer { margin-top: auto; position: sticky; bottom: 0; background: var(--surface); padding-bottom: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .memory-photo-wrap img, .memory-photo-wrap .memory-photo-empty { animation: photo-reveal 520ms var(--ease-out) both; }
+  .memory-stamp { animation: stamp-in 360ms var(--ease-out) 260ms both; }
+  .memory-body > * { animation: rise-in 320ms var(--ease-out) 60ms both; }
+}
+@keyframes photo-reveal { from { clip-path: inset(0 0 18% 0); transform: scale(1.04); } }
+@keyframes stamp-in { from { opacity: 0; transform: rotate(-4deg) scale(1.18); } }
+.memory-photo-wrap { overflow: hidden; }
+.memory-category-chip { position: absolute; top: 13px; left: 13px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px 5px 7px; border-radius: 999px; background: color-mix(in oklch, var(--surface) 88%, transparent); backdrop-filter: blur(6px); font-size: 10px; font-weight: 600; color: var(--foreground); }
+.memory-category-chip svg { width: 13px; height: 13px; color: var(--primary); }
+.memory-stamp { position: absolute; right: 14px; bottom: 14px; padding: 6px 11px; border: 2px solid currentColor; border-radius: 4px; background: color-mix(in oklch, var(--surface) 92%, transparent); color: var(--journal-green); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; transform: rotate(-4deg); box-shadow: var(--shadow-soft); }
+.memory-stamp.verdict-must-visit { color: var(--primary); }
+.memory-stamp.verdict-skip { color: var(--destructive); }
+.memory-body h2 { line-height: 1.05; text-wrap: balance; }
+.memory-eyebrow { font-size: 11px; }
+.memory-date { margin-top: 10px; }
+.memory-story-empty { font-style: italic; }
+.next-stop { height: auto !important; min-height: 48px; padding: 8px 12px 8px 14px !important; gap: 10px; text-align: left; max-width: 230px; }
+.next-stop > span { display: grid; gap: 1px; min-width: 0; }
+.next-stop small { font-size: 8px; letter-spacing: 0.12em; opacity: 0.8; }
+.next-stop b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.next-stop em { font-style: normal; font-size: 10px; opacity: 0.85; }
+@media (hover: hover) and (pointer: fine) { .next-stop svg { transition: transform 200ms var(--ease-out); } .next-stop:hover svg { transform: translateX(3px); } }
+@media (max-width: 767px) { .next-stop { max-width: 210px; } }
