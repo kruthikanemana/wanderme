@@ -1,0 +1,1 @@
+{ "rewrites": [{ "source": "/((?!assets/|countries\\.geojson|favicon\\.ico|robots\\.txt).*)", "destination": "/index.html" }] }
