@@ -49,6 +49,37 @@ describe('offline story reader', () => {
   });
 });
 
+describe('tester run 3 fixes', () => {
+  it('T-018: "June 2019" is June 2019, not June 20', () => {
+    expect(resolveSpokenDate('Paris in June 2019', today)).toEqual({ date: '2019-06-01', precision: 'month' });
+    const trip = localExtract('Paris in June 2019, then Rome and Florence. In Rome we stayed near Trastevere.', index, today);
+    expect(trip.places.map(p => [p.place, p.date])).toEqual([['Paris', '2019-06-01'], ['Rome', '2019-06-01'], ['Florence', '2019-06-01']]);
+    expect(trip.bookName).toBe('Paris, June 2019');
+  });
+  it('T-019: each stop keeps its own date, in the trip year', () => {
+    const trip = localExtract('Went to Goa on 14 Feb 2025 and then Gokarna, then Hampi on 20 February', index, today);
+    expect(trip.places.map(p => [p.place, p.date])).toEqual([['Goa', '2025-02-14'], ['Gokarna', '2025-02-14'], ['Hampi', '2025-02-20']]);
+  });
+  it('T-020: old names like Alleppey are found and kept as said', () => {
+    const trip = localExtract('Last March we flew into Cochin. Then took the houseboat in Alleppey for two nights. Then Munnar.', index, today);
+    expect(trip.places.map(p => p.place)).toEqual(['Cochin', 'Alleppey', 'Munnar']);
+    expect(trip.places[1]).toMatchObject({ region: 'Kerala', country: 'India' });
+    expect(trip.places[1]!.story).toBe('took the houseboat in Alleppey for two nights.');
+    const [, alleppey] = toDrafts(trip, index);
+    expect(alleppey!.coordinates![0]).toBeCloseTo(9.49, 0);
+  });
+  it('T-022: a sentence about two places is split at "then"', () => {
+    const trip = localExtract('Went to Goa on 14 Feb 2025 and then Gokarna, then Hampi on 20 February', index, today);
+    expect(trip.places.map(p => p.story)).toEqual(['Went to Goa on 14 Feb 2025', 'Gokarna', 'Hampi on 20 February']);
+  });
+  it('T-023: picks up travel companions', () => {
+    expect(localExtract('Last March me and Priya went to Kerala, Kochi was lovely.', index, today).travelers).toEqual(['Priya']);
+    expect(localExtract('Went to Goa with Arjun and Meera.', index, today).travelers).toEqual(['Arjun', 'Meera']);
+    expect(localExtract('Priya and I did Hampi in 2024.', index, today).travelers).toEqual(['Priya']);
+    expect(localExtract('I went to Goa with friends.', index, today).travelers).toEqual([]);
+  });
+});
+
 describe('shared schema', () => {
   it('keeps the server enums equal to the app enums', () => {
     expect([...voiceCategories]).toEqual([...categories]);

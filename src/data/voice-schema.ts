@@ -22,6 +22,7 @@ export const extractedPlaceSchema = z.object({
 export const extractedTripSchema = z.object({
   bookName: z.string().describe('A short name for a journey book about this trip, e.g. "Goa, March 2026".'),
   places: z.array(extractedPlaceSchema),
+  travelers: z.array(z.string()).describe('First names of people the traveler says they went with ("me and Priya" gives ["Priya"]). Not the traveler themselves. Empty if none.'),
 });
 export type ExtractedPlace = z.infer<typeof extractedPlaceSchema>;
 export type ExtractedTrip = z.infer<typeof extractedTripSchema>;

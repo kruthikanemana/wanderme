@@ -3,7 +3,7 @@ import { ArrowLeft, BookOpen, Check, LoaderCircle, Mic, Sparkles, Square, Trash2
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { categories, type Category } from '@/data/journey';
-import { addBookPlace, makeBook, type JourneyBook } from '@/data/books';
+import { addBookPlace, makeBook, parseTravelers, type JourneyBook } from '@/data/books';
 import { findGazetteerPlace, loadGazetteer, searchGazetteer } from '@/data/gazetteer';
 import { describeDate, draftToMemory, extractedTripSchema, localExtract, MAX_TRANSCRIPT, toDrafts, type ExtractedTrip, type VoiceDraft } from '@/data/voice';
 
@@ -56,6 +56,7 @@ export function VoiceJournal({ open, onOpenChange, books, update, defaultBookId 
   const [drafts, setDrafts] = useState<VoiceDraft[]>([]);
   const [target, setTarget] = useState(defaultBookId || NEW_BOOK);
   const [bookName, setBookName] = useState('');
+  const [crew, setCrew] = useState('');
   const recognition = useRef<Recognition | null>(null);
   const resolvedNames = useRef(new Map<string, string>());
   const [canListen, setCanListen] = useState(false);
@@ -98,7 +99,7 @@ export function VoiceJournal({ open, onOpenChange, books, update, defaultBookId 
       let index = null; try { index = await loadGazetteer(); } catch { /* model coordinates only */ }
       const next = toDrafts(result.trip, index);
       if (!next.length) { setStep('tell'); setError('We couldn’t spot any places in that. Try naming the town or state, like “I went to Anjuna in Goa last March”.'); return; }
-      resolvedNames.current = new Map(next.map(d => [d.key, d.place.trim()])); setDrafts(next); setBookName(result.trip.bookName || 'My trip'); setNotice(result.notice); setStep('review');
+      resolvedNames.current = new Map(next.map(d => [d.key, d.place.trim()])); setDrafts(next); setBookName(result.trip.bookName || 'My trip'); setCrew([travelerName, ...result.trip.travelers].filter(Boolean).filter((n, i, all) => all.indexOf(n) === i).join(', ')); setNotice(result.notice); setStep('review');
     } catch (cause) { setStep('tell'); setError(cause instanceof Error ? cause.message : 'We couldn’t read your story. Try again.'); }
   }
   function edit(key: string, change: Partial<VoiceDraft>) { setDrafts(list => list.map(d => d.key === key ? { ...d, ...change } : d)); }
@@ -120,7 +121,8 @@ export function VoiceJournal({ open, onOpenChange, books, update, defaultBookId 
     try {
       const pages = chosen.map(d => draftToMemory(d));
       if (target === NEW_BOOK) {
-        const created = makeBook(bookName.trim() || 'My trip', pages, null, { kind: 'visited', ...(travelerName ? { travelers: [travelerName] } : {}) });
+        const travelers = parseTravelers(crew);
+        const created = makeBook(bookName.trim() || 'My trip', pages, null, { kind: 'visited', ...(travelers.length ? { travelers } : {}) });
         update(list => [...list, created]); onSaved(created.id, pages.length);
       } else {
         update(list => pages.reduce((acc, page) => addBookPlace(acc, target, page), list)); onSaved(target, pages.length);
@@ -162,7 +164,8 @@ export function VoiceJournal({ open, onOpenChange, books, update, defaultBookId 
         <DialogDescription className="voice-hint">Fix anything we got wrong. Nothing is saved until you press Add.</DialogDescription>
         {notice && <p className="voice-notice" role="status">{notice}</p>}
         <div className="voice-target-row">
-          {target === NEW_BOOK ? <><label className="log-label" htmlFor="voice-book-name">New book name</label><input id="voice-book-name" className="book-name-input" maxLength={80} value={bookName} onChange={e => setBookName(e.target.value)} /></>
+          {target === NEW_BOOK ? <><label className="log-label" htmlFor="voice-book-name">New book name</label><input id="voice-book-name" className="book-name-input" maxLength={80} value={bookName} onChange={e => setBookName(e.target.value)} />
+              <label className="log-label voice-crew-label" htmlFor="voice-crew">Who went <span>separate names with commas</span></label><input id="voice-crew" className="book-name-input" maxLength={300} value={crew} placeholder="Just me" onChange={e => setCrew(e.target.value)} /></>
             : <p className="voice-adding"><BookOpen size={14} />Adding to <b>{books.find(b => b.id === target)?.name}</b></p>}
         </div>
         <ol className="voice-drafts">{drafts.map(d => <li key={d.key} className={`voice-draft ${d.include ? '' : 'skipped'}`}>
@@ -180,6 +183,7 @@ export function VoiceJournal({ open, onOpenChange, books, update, defaultBookId 
           </div>
           <label><span className="log-label">Title <span>optional</span></span><input value={d.title} maxLength={80} placeholder="A little saltwater therapy." onChange={e => edit(d.key, { title: e.target.value })} /></label>
           <label><span className="log-label">Story</span><textarea rows={3} maxLength={1500} value={d.story} onChange={e => edit(d.key, { story: e.target.value })} /></label>
+          {(() => { const twin = drafts.find(o => o.key !== d.key && o.story.trim() && o.story.trim() === d.story.trim()); return twin ? <p className="voice-footnote voice-twin">Same story as {twin.place}. Trim it to the part about {d.place || 'this place'}.</p> : null; })()}
           {d.date && d.datePrecision !== 'day' && <p className="voice-footnote">Saved as {describeDate(d.date, d.datePrecision)}. Pick a day if you remember it.</p>}
         </li>)}</ol>
         {error && <p className="log-error" role="alert">{error}</p>}

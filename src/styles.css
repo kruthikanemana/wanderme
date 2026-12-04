@@ -924,3 +924,5 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .voice-row > label:first-child { grid-column: 1 / -1; }
   .voice-mic { width: 100%; }
 }
+.voice-crew-label { margin-top: 12px; }
+.voice-twin { color: var(--primary); }
