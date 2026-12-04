@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Copy, Download, LoaderCircle, Route, Share2, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -9,17 +9,22 @@ import { drawShareCard, shareOrDownload, type ShareView } from '@/lib/share-card
 // then send it to the share sheet or copy the link. The choice is made here, not when the book is created.
 export function ShareSheet({ open, onOpenChange, places, title, subtitle, makeLink, onShared }: {
   open: boolean; onOpenChange: (open: boolean) => void; places: Memory[]; title: string; subtitle: string;
-  makeLink: (view: ShareView) => string; onShared: (message: string) => void;
+  makeLink: (view: ShareView, photos: boolean) => Promise<{ link: string; photos: number; withPhotos: number }>; onShared: (message: string) => void;
 }) {
   const [view, setView] = useState<ShareView>('route');
   const [preview, setPreview] = useState('');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
-  const made = useMemo(() => {
-    if (!open) return { link: '', problem: '' };
-    try { return { link: makeLink(view), problem: '' }; } catch (cause) { return { link: '', problem: cause instanceof Error ? cause.message : 'Couldn’t make a link.' }; }
-  }, [open, view, makeLink]);
+  const [withPhotos, setWithPhotos] = useState(true);
+  const [made, setMade] = useState<{ link: string; problem: string; photos: number; withPhotos: number }>({ link: '', problem: '', photos: 0, withPhotos: 0 });
+  useEffect(() => {
+    if (!open) return;
+    let live = true; setMade(value => ({ ...value, link: '', problem: '' }));
+    makeLink(view, withPhotos).then(result => { if (live) setMade({ ...result, problem: '' }); })
+      .catch(cause => { if (live) setMade({ link: '', problem: cause instanceof Error ? cause.message : 'Couldn’t make a link.', photos: 0, withPhotos: 0 }); });
+    return () => { live = false; };
+  }, [open, view, withPhotos, makeLink]);
   const link = made.link;
   const shortLink = link ? new URL(link).host : 'wanderme';
   useEffect(() => {
@@ -53,6 +58,7 @@ export function ShareSheet({ open, onOpenChange, places, title, subtitle, makeLi
       </div>
       <div className="share-preview">{preview ? <img src={preview} alt={`Story image: ${title}, ${view === 'route' ? 'route' : 'picks'}`} /> : <LoaderCircle className="search-spinner" />}</div>
       {(error || made.problem) && <p className="log-error" role="alert">{error || made.problem}</p>}
+      {made.withPhotos > 0 && <label className="share-photo-toggle"><input type="checkbox" checked={withPhotos} onChange={event => setWithPhotos(event.target.checked)} /><span>Put photos in the link<small>{!withPhotos ? 'Friends see icons instead of photos. Shorter link.' : !link ? 'Shrinking photos…' : made.photos >= made.withPhotos ? `All ${made.photos} small photos ride along. The link gets long, that’s fine.` : `${made.photos} of ${made.withPhotos} photos fit in one link. The rest show an icon.`}</small></span></label>}
       <div className="share-actions">
         <Button variant="journal" onClick={() => void shareImage()} disabled={busy || !preview}>{busy ? <LoaderCircle className="search-spinner" /> : typeof navigator !== 'undefined' && 'canShare' in navigator ? <Share2 /> : <Download />}Share image</Button>
         <Button variant="journalIcon" onClick={() => void copyLink()} disabled={!link}>{copied ? <Check /> : <Copy />}{copied ? 'Copied' : 'Copy link'}</Button>

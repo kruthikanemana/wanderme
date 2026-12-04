@@ -27,17 +27,23 @@ export function recommendationHash(places: Memory[], region: string, meta: Share
   if (hash.length > 60000 || selected.length > 200) throw new Error(region.trim() ? 'This collection is too large for one link. Share a smaller region.' : 'Your map is too large for one link. Share a region instead.');
   return hash;
 }
+// A share payload, from either link format, checked against the same schema as saved places.
+export function parseSharePayload(raw: string): { places: Memory[]; meta: ShareMeta } {
+  const result = shareSchema.parse(JSON.parse(raw));
+  let meta: ShareMeta = {};
+  try { const m = metaSchema.parse(JSON.parse(raw)); meta = { ...(m.from ? { from: m.from } : {}), ...(m.book ? { book: m.book } : {}), ...(m.view ? { view: m.view } : {}) }; } catch { meta = {}; }
+  return { places: result.places, meta };
+}
 export function readRecommendations(hash: string, region: string): Memory[] | null {
   const raw = new URLSearchParams(hash.replace(/^#/, '')).get('recs');
   if (raw === null) return null;
   if (raw.length > 60000) throw new Error('This recommendation link is too large.');
-  const result = shareSchema.parse(JSON.parse(raw));
-  return placesInRegion(result.places.map(place => ({ ...place, photo: '' })), region);
-}export function readShareMeta(hash: string): ShareMeta {
+  return placesInRegion(parseSharePayload(raw).places.map(place => ({ ...place, photo: '' })), region);
+}
+export function readShareMeta(hash: string): ShareMeta {
   try {
     const raw = new URLSearchParams(hash.replace(/^#/, '')).get('recs');
     if (!raw || raw.length > 60000) return {};
-    const meta = metaSchema.parse(JSON.parse(raw));
-    return { ...(meta.from ? { from: meta.from } : {}), ...(meta.book ? { book: meta.book } : {}), ...(meta.view ? { view: meta.view } : {}) };
+    return parseSharePayload(raw).meta;
   } catch { return {}; }
 }

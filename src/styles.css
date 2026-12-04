@@ -271,7 +271,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .memory-location { color: var(--muted-foreground); font-size: 11px; }
 .memory-date { margin-top: 17px; display: flex; gap: 7px; align-items: center; font-size: 10px; color: var(--muted-foreground); }
 .story-divider { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 18px; display: flex; align-items: center; justify-content: space-between; color: var(--muted-foreground); }
-.story-divider span { font-size: 8px; letter-spacing: 1.5px; }
+.story-divider span { font-size: 8px; letter-spacing: 1.5px; text-transform: uppercase; }
 .story-divider svg { color: var(--primary); }
 .memory-body h3 { font-family: var(--font-display); font-weight: 400; font-style: italic; font-size: 21px; margin-top: 12px; }
 .memory-story { font-size: 11px; line-height: 1.9; color: var(--muted-foreground); margin: 9px 0 14px; }
@@ -1086,3 +1086,10 @@ body:has(.wander-app) { overscroll-behavior: none; }
   .globe-badge small { font-size: 10px; margin-top: 1px; }
 }
 @keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } }
+
+/* Shared links: photo toggle in the share sheet, and the friend's next step */
+.share-photo-toggle { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; font-weight: 600; margin: 4px 0 2px; cursor: pointer; }
+.share-photo-toggle input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--primary); flex: none; }
+.share-photo-toggle small { display: block; font-weight: 400; color: var(--muted-foreground); font-size: 12px; margin-top: 2px; }
+.places-sidebar-footer .sidebar-save-plan { margin-right: 4px; }
+.places-sidebar-footer:has(.sidebar-save-plan) { flex-wrap: wrap; gap: 6px; }
