@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as JourneyRouteImport } from './routes/journey'
 import { Route as JourneyIndexRouteImport } from './routes/journey.index'
 import { Route as JourneyBookIdRouteImport } from './routes/journey.$bookId'
+import { Route as PlanPlanIdRouteImport } from './routes/plan.$planId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,16 +35,23 @@ const JourneyBookIdRoute = JourneyBookIdRouteImport.update({
   path: '/$bookId',
   getParentRoute: () => JourneyRoute,
 } as any)
+const PlanPlanIdRoute = PlanPlanIdRouteImport.update({
+  id: '/plan/$planId',
+  path: '/plan/$planId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/journey': typeof JourneyRouteWithChildren
   '/journey/$bookId': typeof JourneyBookIdRoute
+  '/plan/$planId': typeof PlanPlanIdRoute
   '/journey/': typeof JourneyIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/journey/$bookId': typeof JourneyBookIdRoute
+  '/plan/$planId': typeof PlanPlanIdRoute
   '/journey': typeof JourneyIndexRoute
 }
 export interface FileRoutesById {
@@ -51,19 +59,28 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/journey': typeof JourneyRouteWithChildren
   '/journey/$bookId': typeof JourneyBookIdRoute
+  '/plan/$planId': typeof PlanPlanIdRoute
   '/journey/': typeof JourneyIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/journey' | '/journey/$bookId' | '/journey/'
+  fullPaths:
+    '/' | '/journey' | '/journey/$bookId' | '/plan/$planId' | '/journey/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/journey/$bookId' | '/journey'
-  id: '__root__' | '/' | '/journey' | '/journey/$bookId' | '/journey/'
+  to: '/' | '/journey/$bookId' | '/plan/$planId' | '/journey'
+  id:
+    | '__root__'
+    | '/'
+    | '/journey'
+    | '/journey/$bookId'
+    | '/plan/$planId'
+    | '/journey/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   JourneyRoute: typeof JourneyRouteWithChildren
+  PlanPlanIdRoute: typeof PlanPlanIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -96,6 +113,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JourneyBookIdRouteImport
       parentRoute: typeof JourneyRoute
     }
+    '/plan/$planId': {
+      id: '/plan/$planId'
+      path: '/plan/$planId'
+      fullPath: '/plan/$planId'
+      preLoaderRoute: typeof PlanPlanIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -115,6 +139,7 @@ const JourneyRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   JourneyRoute: JourneyRouteWithChildren,
+  PlanPlanIdRoute: PlanPlanIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

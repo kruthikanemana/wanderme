@@ -20,6 +20,11 @@ const bookSchema = z.object({
   looks: z.array(lookSchema.nullable()).max(12).default([]),
   tripStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   tripEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  // Set when this plan is shared online with friends: places then sync with the shared copy.
+  shared: z.object({
+    planId: z.string().uuid(), token: z.string().min(8).max(64), me: z.string().trim().min(1).max(40),
+    owner: z.boolean(), members: z.array(z.string().max(40)).max(20).default([]),
+  }).optional(),
 });
 export type BookKind = 'visited' | 'planning';
 export interface BookDetails { avatar?: string; faces?: string[]; looks?: (Look | null)[]; kind?: BookKind; travelers?: string[]; tripStart?: string; tripEnd?: string }
@@ -61,6 +66,14 @@ export function setBookAvatar(books: JourneyBook[], id: string, avatar: string):
     if (book.id !== id) return book;
     const { avatar: _old, ...rest } = book;
     return bookSchema.parse(avatar ? { ...rest, avatar } : rest);
+  });
+}
+export type SharedInfo = NonNullable<JourneyBook['shared']>;
+export function setBookShared(books: JourneyBook[], id: string, shared: SharedInfo | undefined, places?: Memory[]): JourneyBook[] {
+  return books.map(book => {
+    if (book.id !== id) return book;
+    const { shared: _old, ...rest } = book;
+    return bookSchema.parse({ ...rest, ...(places ? { places } : {}), ...(shared ? { shared } : {}) });
   });
 }
 export function renameBook(books: JourneyBook[], id: string, name: string): JourneyBook[] {
