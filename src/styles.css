@@ -1093,3 +1093,12 @@ body:has(.wander-app) { overscroll-behavior: none; }
 .share-photo-toggle small { display: block; font-weight: 400; color: var(--muted-foreground); font-size: 12px; margin-top: 2px; }
 .places-sidebar-footer .sidebar-save-plan { margin-right: 4px; }
 .places-sidebar-footer:has(.sidebar-save-plan) { flex-wrap: wrap; gap: 6px; }
+
+/* Landing: say what WanderMe is before asking for a name (T-052) */
+.name-card h1 { font-size: 36px; }
+.name-explainer { display: grid; gap: 8px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 15px; color: var(--foreground); }
+.name-explainer li { display: flex; align-items: center; gap: 10px; }
+.name-explainer svg { color: var(--primary); flex: none; }
+.name-label { font-weight: 700; font-size: 15px; margin-top: 4px; }
+@media (max-width: 767px) { .name-card h1 { font-size: 26px; } .name-explainer { font-size: 14px; gap: 6px; } .name-card { gap: 10px; } }
+@media (max-width: 767px) { .name-globe { width: min(220px, 60%); margin: 0 auto -12px; align-self: center; } .name-globe figcaption { display: none; } }

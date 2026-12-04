@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { createFileRoute, Navigate, useLocation } from '@tanstack/react-router';
-import { ArrowRight, BookOpen, CalendarDays, Earth, Heart, MapPin, Plus, Sparkles, Stamp, Users } from 'lucide-react';
+import { ArrowRight, BookOpen, CalendarDays, Earth, Heart, MapPin, Plus, Share2, Sparkles, Stamp, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TravelerGroup } from '@/components/journey/Traveler';
 import { Traveler } from '@/components/journey/Traveler';
@@ -55,15 +55,20 @@ function Welcome() {
   }
   const recent = library.books.flatMap(book => book.places.map(place => ({ place, book }))).slice(-4).reverse();
   return <main className="welcome-page">
-    <header className="welcome-nav"><div className="brand"><MapPin /><span className="brand-word">WanderMe<span className="text-primary">.</span></span></div><span className="welcome-nav-note">{me?.name ? `${me.name}’s little world` : 'A world of little memories'}</span>{!askName && <Button variant="ghost" onClick={() => openBook('sample')}>See the sample <ArrowRight /></Button>}</header>
+    <header className="welcome-nav"><div className="brand"><MapPin /><span className="brand-word">WanderMe<span className="text-primary">.</span></span></div><span className="welcome-nav-note">{me?.name ? `${me.name}’s little world` : 'Your travel journal on a globe'}</span>{!askName && <Button variant="ghost" onClick={() => openBook('sample')}>See the sample <ArrowRight /></Button>}</header>
     {askName ? <section className="welcome-hero name-hero">
       <LandingGlobe stops={globe.stops} label="A globe turning to where you are, with a sample trip drawing across it" className="name-globe" />
       <form className="name-card" onSubmit={event => { event.preventDefault(); setNameError(saveName(nameDraft) ?? ''); }}>
-        <p className="welcome-eyebrow"><span /> HELLO, TRAVELER</p>
-        <h1>First, what should we call you<span className="text-primary">?</span></h1>
-        <p className="welcome-subtitle">Your name goes on your journey books and your little traveler. It stays on this device.</p>
-        <label className="sr-only" htmlFor="your-name">Your name</label>
-        <div className="name-input-row"><input id="your-name" autoFocus maxLength={40} placeholder="Your first name" value={nameDraft} onChange={event => setNameDraft(event.target.value)} /><Button variant="journal" type="submit" disabled={!nameDraft.trim()}>Continue<ArrowRight /></Button></div>
+        <p className="welcome-eyebrow"><span /> YOUR TRAVEL JOURNAL, ON A GLOBE</p>
+        <h1>Pin the places you loved<span className="text-primary">.</span> Plan the ones you haven’t seen<span className="text-primary">.</span></h1>
+        <ul className="name-explainer">
+          <li><MapPin size={16} />Drop a pin, add a photo and a line about it</li>
+          <li><Sparkles size={16} />Plan a trip and keep friends’ recommendations</li>
+          <li><Share2 size={16} />Share your route as a story image or a link</li>
+        </ul>
+        <p className="welcome-subtitle">No account and no sign up. Everything stays on this device.</p>
+        <label className="name-label" htmlFor="your-name">What should we call you?</label>
+        <div className="name-input-row"><input id="your-name" maxLength={40} placeholder="Your first name" value={nameDraft} onChange={event => setNameDraft(event.target.value)} /><Button variant="journal" type="submit" disabled={!nameDraft.trim()}>Continue<ArrowRight /></Button></div>
         {nameError && <p className="log-error" role="alert">{nameError}</p>}
         <button type="button" className="name-skip" onClick={() => openBook('sample')}>Just looking? Open the sample journey</button>
       </form>
