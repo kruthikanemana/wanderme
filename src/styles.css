@@ -959,3 +959,58 @@ button:not(:disabled):active, [role="button"]:active, a.inline-flex:active { tra
 .next-stop em { font-style: normal; font-size: 10px; opacity: 0.85; }
 @media (hover: hover) and (pointer: fine) { .next-stop svg { transition: transform 200ms var(--ease-out); } .next-stop:hover svg { transform: translateX(3px); } }
 @media (max-width: 767px) { .next-stop { max-width: 210px; } }
+
+/* ── Sprint batch: edit memories, share sheet, backup, minors ── */
+/* T-012: notices sit above the category filter bar instead of on top of it. */
+.drop-mode-notice, .saved-place-notice, .storage-error { bottom: 140px; }
+@media (max-width: 767px) {
+  .drop-mode-notice, .saved-place-notice, .storage-error { bottom: 200px; }
+  /* T-014: the globe layer buttons clear the filter bar on phones. */
+  .globe-layers { bottom: 152px; }
+}
+/* T-002: picked destination reads "Kerala, India" beside its pin. */
+.selected-destination { display: flex; align-items: center; gap: 10px; }
+.selected-destination > span { display: grid; gap: 2px; min-width: 0; }
+.selected-destination > span small { color: var(--muted-foreground); }
+
+.memory-edit { position: absolute; top: 13px; right: 50px; height: 29px; padding: 0 10px; gap: 5px; font-size: 11px; }
+.memory-edit svg { width: 13px; height: 13px; }
+.place-story { width: 100%; min-height: 64px; max-height: 220px; resize: vertical; padding: 10px 12px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--foreground); font: inherit; font-size: 13px; line-height: 1.6; field-sizing: content; transition: min-height 220ms var(--ease-out); }
+.place-story:focus { min-height: 130px; }
+#place-date { width: 100%; height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--foreground); }
+.delete-memory { color: var(--destructive); justify-self: start; font-size: 12px; gap: 6px; }
+.delete-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid color-mix(in oklch, var(--destructive) 40%, var(--border)); border-radius: 6px; font-size: 12px; }
+.delete-confirm > span { flex: 1 1 100%; color: var(--destructive); font-weight: 600; }
+
+.crew-nudge { position: absolute; z-index: 36; left: 50%; bottom: 196px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-floating); font-size: 12px; max-width: calc(100% - 30px); }
+@media (prefers-reduced-motion: no-preference) { .crew-nudge { animation: rise-in 320ms var(--ease-out) both; } }
+@media (max-width: 767px) { .crew-nudge { bottom: 256px; flex-wrap: wrap; } }
+.crew-later { border: 1px dashed var(--border); border-radius: 6px; padding: 10px 12px; }
+.crew-later summary { cursor: pointer; display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--journal-green); list-style: none; }
+.crew-later summary span { font-weight: 400; color: var(--muted-foreground); font-size: 11px; }
+.crew-later[open] summary { margin-bottom: 10px; }
+
+.share-sheet { max-width: 440px; max-height: 92dvh; overflow-y: auto; }
+.share-view-picker button svg { color: var(--primary); }
+.share-preview { display: grid; place-items: center; background: var(--accent); border-radius: 8px; padding: 12px; min-height: 240px; }
+.share-preview img { width: 100%; max-width: 210px; aspect-ratio: 9 / 16; border-radius: 6px; box-shadow: var(--shadow-floating); }
+@media (prefers-reduced-motion: no-preference) { .share-preview img { animation: settle-in 320ms var(--ease-out) both; } }
+.share-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.share-actions > button { flex: 1 1 160px; }
+
+.library-backup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 20px; font-size: 12px; }
+.library-backup .restore-label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 0 10px; height: 32px; border-radius: 6px; font-weight: 500; }
+.library-backup .restore-label:hover { background: var(--accent); }
+.library-backup svg { width: 14px; height: 14px; }
+.library-backup-note { color: var(--muted-foreground); }
+.storage-warning { margin: 0 0 16px; padding: 10px 14px; border-radius: 6px; background: color-mix(in oklch, var(--primary) 10%, var(--surface)); color: var(--foreground); font-size: 13px; }
+
+/* T-029: an empty book says what to do next */
+.empty-book-prompt { position: absolute; z-index: 30; left: 50%; top: 46%; transform: translate(-50%, -50%); display: grid; gap: 8px; justify-items: center; text-align: center; width: min(340px, calc(100% - 32px)); padding: 18px 18px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-floating); }
+.empty-book-prompt b { font-family: var(--font-display, Georgia, serif); font-size: 22px; font-weight: 400; }
+.empty-book-prompt span { font-size: 13px; color: var(--muted-foreground); }
+.empty-book-prompt div { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+@media (prefers-reduced-motion: no-preference) { .empty-book-prompt { animation: empty-prompt-in 320ms var(--ease-out) both; } }
+@keyframes empty-prompt-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 12px)); } }
+/* Focused fields and verdict buttons scroll clear of the sticky Save bar */
+.log-place-card { scroll-padding-bottom: 96px; }

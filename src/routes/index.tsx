@@ -62,7 +62,7 @@ function Welcome() {
       </form>
     </section> : me ? <section className="welcome-hero personal-hero">
       <div className="personal-hero-copy">
-        <p className="welcome-eyebrow"><span /> WELCOME BACK</p>
+        <p className="welcome-eyebrow"><span /> {library.books.length ? 'WELCOME BACK' : 'WELCOME'}</p>
         <h1>{me.name ? <>Hi, {me.name}<span className="text-primary">.</span></> : <>Your little world<span className="text-primary">.</span></>}</h1>
         <h2>{me.visitedPlaces ? <>{me.visitedPlaces} {me.visitedPlaces === 1 ? 'place' : 'places'} across <em>{me.visitedCountries} {me.visitedCountries === 1 ? 'country' : 'countries'}</em>.</> : <>Your first <em>stamp</em> is waiting.</>}</h2>
         {me.visitedPlaces > 0 ? <dl className="personal-stats">

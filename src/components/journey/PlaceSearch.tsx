@@ -36,7 +36,8 @@ export function PlaceSearch({ onSelect, onScope, destinationsOnly = false }: { o
   const scopeKey = `${scope.country ?? ''}|${scope.state ?? ''}|${scope.city ?? ''}`;
   const last = trail.at(-1);
   useEffect(() => {
-    const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) { setOpen(false); setChoice(null); } };
+    // composedPath still holds the tapped element if a re-render detaches it before this runs (T-028).
+    const outside = (e: PointerEvent) => { if (root.current && !e.composedPath().includes(root.current)) { setOpen(false); setChoice(null); } };
     document.addEventListener('pointerdown', outside); return () => document.removeEventListener('pointerdown', outside);
   }, []);
   useEffect(() => {
@@ -109,7 +110,7 @@ export function PlaceSearch({ onSelect, onScope, destinationsOnly = false }: { o
       {choice ? <div className="search-choice" role="group" aria-label={`What to do with ${choice.name}`}>
         <p><Earth size={16} /><span><b>{choice.name}</b><small>{choice.location || levelWord[choice.destinationKind as Level]}</small></span></p>
         <Button type="button" variant="journal" onClick={() => finish(choice)}><MapPin />Pin {choice.name} as a whole {levelWord[choice.destinationKind as Level]}</Button>
-        <Button type="button" variant="journalIcon" onClick={() => narrow(choice)}>Find {nextWord[choice.destinationKind as Level]} in {choice.name}<ChevronRight /></Button>
+        {!(offline && choice.destinationKind === 'city') && <Button type="button" variant="journalIcon" onClick={() => narrow(choice)}>Find {nextWord[choice.destinationKind as Level]} in {choice.name}<ChevronRight /></Button>}
         <button type="button" className="search-choice-back" onClick={() => setChoice(null)}>Back to results</button>
       </div> : <>
         {drill && scope.country && !query.trim() && results.length > 0 && <p className="search-hint" role="status">{scope.state ? `Towns in ${scope.state}` : `States in ${scope.country}`}, or type to search</p>}

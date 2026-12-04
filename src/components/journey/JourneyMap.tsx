@@ -198,7 +198,7 @@ export default function JourneyMap(props: Props) {
       map.addLayer({ id: 'focus-veil', type: 'fill', source: 'focus-world', filter: ['!', match] as never, paint: { 'fill-color': mapColor('--map-veil'), 'fill-opacity': 0, 'fill-opacity-transition': { duration: 600, delay: 0 } } });
       map.addLayer({ id: 'focus-outline', type: 'line', source: 'focus-world', filter: match as never, paint: { 'line-color': mapColor('--map-country-border'), 'line-width': 2.4, 'line-opacity': 0, 'line-opacity-transition': { duration: 600, delay: 150 } } });
     } else { map.setFilter('focus-veil', ['!', match] as never); map.setFilter('focus-outline', match as never); }
-    map.setPaintProperty('focus-veil', 'fill-opacity', name ? (latest.current.nightTheme ? 0.28 : 0.34) : 0);
+    map.setPaintProperty('focus-veil', 'fill-opacity', name ? (latest.current.nightTheme ? 0.16 : 0.2) : 0);
     map.setPaintProperty('focus-outline', 'line-opacity', name ? 0.9 : 0);
   }, [map, world, props.country, styleVersion]);
   // Swap between the day basemap and the night theme.
@@ -245,17 +245,23 @@ export default function JourneyMap(props: Props) {
     const levelKey = `${props.country}|${props.region}|${props.places.length}`;
     const entering = levelKey !== lastLevel.current; lastLevel.current = levelKey;
     let order = 0;
-    function add(coordinates: [number, number], content: React.ReactNode, className: string) {
+    function add(coordinates: [number, number], content: React.ReactNode, className: string, anchor: 'bottom' | 'top' = 'bottom') {
       const element = document.createElement('div'); element.className = className;
       // Stagger only the first few, with gaps that shrink, so the group arrives as one wave.
       if (entering && className !== 'draft-marker') { element.classList.add('is-entering'); element.style.setProperty('--enter-delay', `${[0, 60, 110, 150, 180, 200][Math.min(order, 5)]! + 220}ms`); order++; }
       const root = createRoot(element); root.render(content); roots.push(root);
-      markers.push(new Marker({ element, anchor: 'bottom', opacityWhenCovered: 0 }).setLngLat([coordinates[1], coordinates[0]]).addTo(instance));
+      markers.push(new Marker({ element, anchor, opacityWhenCovered: 0 }).setLngLat([coordinates[1], coordinates[0]]).addTo(instance));
     }
     if (!props.region && !props.active && !props.draft && !props.dropMode) {
       const level = props.country ? 'region' : 'country';
+      // Badges whose points sit close on screen (India and Thailand on a phone) hang on opposite sides of their point.
+      const placed: { x: number; y: number }[] = [];
       groupPlaces(props.places, level).forEach(group => add(group.coordinates,
-        <Button variant="journalIcon" className="globe-badge" aria-label={`Explore ${group.name}`} onClick={() => level === 'country' ? latest.current.onCountry(group.name) : latest.current.onRegion(group.name, group.country)}><span className="globe-badge-dot" /><span>{group.name}<small>{group.places.length} {group.places.length === 1 ? 'place' : 'places'}</small></span></Button>, 'globe-group-marker'));
+        <Button variant="journalIcon" className="globe-badge" aria-label={`Explore ${group.name}`} onClick={() => level === 'country' ? latest.current.onCountry(group.name) : latest.current.onRegion(group.name, group.country)}><span className="globe-badge-dot" /><span>{group.name}<small>{group.places.length} {group.places.length === 1 ? 'place' : 'places'}</small></span></Button>, 'globe-group-marker', (() => {
+        const point = instance.project([group.coordinates[1], group.coordinates[0]]);
+        const clash = placed.some(other => Math.abs(other.x - point.x) < 150 && Math.abs(other.y - point.y) < 70);
+        placed.push({ x: point.x, y: point.y }); return clash ? 'top' : 'bottom';
+      })()));
     } else props.places.forEach(place => add(place.coordinates, <Button variant="ghost" className="globe-pin-button" aria-label={`Open ${place.place}`} title={place.place} onClick={() => latest.current.onMemory(place)}><span className={`category-pin category-${place.category.toLowerCase().replace(' ', '-')}`}><CategoryIcon category={place.category} /></span></Button>, `memory-marker ${props.active?.id === place.id ? 'is-active' : ''}`));
     if (props.draft) add(props.draft.coordinates, <span className="category-pin draft-pin"><CategoryIcon category={props.draft.category} /></span>, 'draft-marker');
     return () => { markers.forEach(marker => marker.remove()); roots.forEach(root => root.unmount()); };
