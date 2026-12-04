@@ -245,7 +245,7 @@ export default function JourneyMap(props: Props) {
     const levelKey = `${props.country}|${props.region}|${props.places.length}`;
     const entering = levelKey !== lastLevel.current; lastLevel.current = levelKey;
     let order = 0;
-    function add(coordinates: [number, number], content: React.ReactNode, className: string, anchor: 'bottom' | 'top' = 'bottom') {
+    function add(coordinates: [number, number], content: React.ReactNode, className: string, anchor: 'bottom' | 'top' | 'left' | 'right' = 'bottom') {
       const element = document.createElement('div'); element.className = className;
       // Stagger only the first few, with gaps that shrink, so the group arrives as one wave.
       if (entering && className !== 'draft-marker') { element.classList.add('is-entering'); element.style.setProperty('--enter-delay', `${[0, 60, 110, 150, 180, 200][Math.min(order, 5)]! + 220}ms`); order++; }
@@ -254,13 +254,17 @@ export default function JourneyMap(props: Props) {
     }
     if (!props.region && !props.active && !props.draft && !props.dropMode) {
       const level = props.country ? 'region' : 'country';
-      // Badges whose points sit close on screen (India and Thailand on a phone) hang on opposite sides of their point.
-      const placed: { x: number; y: number }[] = [];
+      // Badges whose points sit close on screen (Goa, Karnataka and Kerala on a phone) hang on different sides of their point.
+      const placed: { x: number; y: number; w: number; h: number }[] = [];
+      const phone = instance.getContainer().clientWidth < 768; const bw = phone ? 120 : 150; const bh = phone ? 44 : 60;
+      const sides = { bottom: [-bw / 2, -bh], top: [-bw / 2, 0], left: [6, -bh / 2], right: [-bw - 6, -bh / 2] } as const;
       groupPlaces(props.places, level).forEach(group => add(group.coordinates,
         <Button variant="journalIcon" className="globe-badge" aria-label={`Explore ${group.name}`} onClick={() => level === 'country' ? latest.current.onCountry(group.name) : latest.current.onRegion(group.name, group.country)}><span className="globe-badge-dot" /><span>{group.name}<small>{group.places.length} {group.places.length === 1 ? 'place' : 'places'}</small></span></Button>, 'globe-group-marker', (() => {
         const point = instance.project([group.coordinates[1], group.coordinates[0]]);
-        const clash = placed.some(other => Math.abs(other.x - point.x) < 150 && Math.abs(other.y - point.y) < 70);
-        placed.push({ x: point.x, y: point.y }); return clash ? 'top' : 'bottom';
+        const rect = (side: keyof typeof sides) => ({ x: point.x + sides[side][0], y: point.y + sides[side][1], w: bw, h: bh });
+        const free = (box: { x: number; y: number; w: number; h: number }) => placed.every(o => box.x + box.w <= o.x || o.x + o.w <= box.x || box.y + box.h <= o.y || o.y + o.h <= box.y);
+        const side = (['bottom', 'top', 'left', 'right'] as const).find(option => free(rect(option))) ?? 'bottom';
+        placed.push(rect(side)); return side;
       })()));
     } else props.places.forEach(place => add(place.coordinates, <Button variant="ghost" className="globe-pin-button" aria-label={`Open ${place.place}`} title={place.place} onClick={() => latest.current.onMemory(place)}><span className={`category-pin category-${place.category.toLowerCase().replace(' ', '-')}`}><CategoryIcon category={place.category} /></span></Button>, `memory-marker ${props.active?.id === place.id ? 'is-active' : ''}`));
     if (props.draft) add(props.draft.coordinates, <span className="category-pin draft-pin"><CategoryIcon category={props.draft.category} /></span>, 'draft-marker');

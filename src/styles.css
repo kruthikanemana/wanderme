@@ -1042,3 +1042,47 @@ button:not(:disabled):active, [role="button"]:active, a.inline-flex:active { tra
   .name-globe { position: relative; right: auto; top: auto; translate: none; width: min(360px, 92%); margin-bottom: -36px; }
   .hero-stage .landing-globe { width: min(340px, 100%); }
 }
+
+/* ── iPhone Safari pass ──
+   Inputs at 16px so Safari doesn't zoom on focus; 44px touch targets; no tap flash or double-tap delay;
+   the map page doesn't rubber-band; side panels become bottom sheets; the top chrome takes less of the screen. */
+button, a, select, input, label, [role="button"] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body:has(.wander-app) { overscroll-behavior: none; }
+.wander-app { overscroll-behavior: none; }
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea { font-size: 16px !important; }
+  .map-controls .journal-icon-button, .map-controls > .journal-icon-button { width: 44px; height: 44px; }
+}
+@media (max-width: 767px) {
+  .globe-journal .logger-header { top: max(12px, env(safe-area-inset-top)); gap: 10px 8px; }
+  .globe-journal .logger-identity { flex-direction: row; align-items: center; gap: 8px; min-width: 0; }
+  .globe-journal .logger-brand .brand-word { display: none; }
+  .globe-journal .logger-brand { padding: 0 4px; height: 40px; }
+  .globe-journal .logger-identity select { height: 40px; width: auto; max-width: 190px; flex: 1; }
+  .globe-journal .logger-stats { padding: 0 10px; height: 40px; align-self: center; }
+  .globe-journal .search-input-wrap { height: 46px; }
+  .globe-journal .logger-left-tools, .globe-journal .drop-pin-toggle { top: 122px; }
+  .globe-journal .my-places-toggle, .globe-journal .drop-pin-toggle, .globe-journal .share-region-button { height: 40px; }
+  .globe-journal .region-tools { top: 122px; left: auto; right: 112px; }
+  .globe-journal .share-region-button span { max-width: 84px; }
+  .globe-journal .logger-breadcrumb button { min-height: 32px; }
+  .globe-journal.memory-open .map-controls { top: 214px; }
+  /* Bottom sheets */
+  .globe-journal .places-sidebar, .globe-journal .log-place-card { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: min(78dvh, calc(100dvh - 120px)); border-radius: 18px 18px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); z-index: 40; box-shadow: 0 -12px 40px rgb(0 0 0 / 0.18); }
+  .globe-journal .places-sidebar::before, .globe-journal .log-place-card::before { content: ''; display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--border); margin: 8px auto 0; }
+  .globe-journal .log-place-card .log-card-footer { bottom: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .globe-journal .log-place-card .log-card-footer .journal-button { height: 44px; font-size: 14px; padding: 0 20px; }
+  .globe-journal .verdict-option, .globe-journal .category-option { height: 44px; font-size: 12px; }
+  @media (prefers-reduced-motion: no-preference) { .globe-journal .places-sidebar, .globe-journal .log-place-card { animation: sheet-up 280ms var(--ease-out) both; } }
+  /* Day & night, Night globe, Seasons: icon buttons in a column, so they don't collide with the map badges */
+  .globe-layers, .globe-journal .globe-layers { left: 12px; bottom: calc(110px + env(safe-area-inset-bottom)); flex-direction: column; flex-wrap: nowrap; gap: 8px; max-width: none; }
+  .globe-layers > button { width: 44px; height: 44px; padding: 0; justify-content: center; font-size: 0; gap: 0; border-radius: 50%; }
+  .globe-layers > button svg { width: 18px; height: 18px; }
+  .log-here-button { bottom: calc(30px + env(safe-area-inset-bottom)); height: 48px; font-size: 14px; }
+  /* Smaller map badges so neighbouring states don't stack on top of each other */
+  .globe-badge { min-height: 0; padding: 5px 9px; gap: 6px; }
+  .globe-badge > span:last-child { font-size: 12px; }
+  .globe-badge small { font-size: 10px; margin-top: 1px; }
+}
+@keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } }
