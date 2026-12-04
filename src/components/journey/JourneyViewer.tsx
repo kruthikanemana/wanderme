@@ -194,6 +194,12 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
 
   // The avatar builder waits until after the first pin, so a new user gets value before setup.
   const [crewNudge, setCrewNudge] = useState(false);
+  // The first-memory tip gets out of the way as soon as you start searching, and can be closed.
+  const [emptyHidden, setEmptyHidden] = useState(false);
+  useEffect(() => {
+    const hide = (event: FocusEvent) => { if (event.target instanceof HTMLInputElement && event.target.getAttribute('aria-label') === 'Search places') setEmptyHidden(true); };
+    document.addEventListener('focusin', hide); return () => document.removeEventListener('focusin', hide);
+  }, []);
   function openCrew(book: NonNullable<typeof activeBook>) { setCrewNames(book.travelers.join(', ')); setCrewDraft(bookLooks(book)); setCrewError(''); setCrewOpen(true); }
   // Only the owner of a book can change it: not the sample, not a friend's shared link.
   const canEdit = creator && sharedPlaces === null && !!activeBook;
@@ -277,10 +283,11 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
     {dropMode && <div className="drop-mode-notice" role="status"><MapPin size={15} />Choose your spot on the map<Button variant="ghost" size="icon" aria-label="Cancel drop pin" onClick={() => setDropMode(false)}><X /></Button></div>}
     <ShareSheet open={shareOpen} onOpenChange={setShareOpen} places={shareSource} title={shareTitle} subtitle={shareSubtitle} makeLink={makeShareLink} onShared={message => setSavedNotice(message)} />
     {savedNotice && <div className="saved-place-notice" role="status"><Check size={16} />{savedNotice}</div>}
-    {creator && sharedPlaces === null && activeBook && loaded && !allPlaces.length && !draft && !dropMode && !editing && <div className="empty-book-prompt" role="status">
+    {creator && sharedPlaces === null && activeBook && loaded && !allPlaces.length && !draft && !dropMode && !editing && !emptyHidden && <div className="empty-book-prompt" role="status">
+      <Button variant="ghost" size="icon" className="empty-book-close" aria-label="Hide this tip" onClick={() => setEmptyHidden(true)}><X /></Button>
       <b>{planningBook ? 'Where do you want to go first?' : 'Add your first memory'}</b>
       <span>Search a town or state above, or drop a pin anywhere on the map.</span>
-      <div><Button variant="journal" size="sm" onClick={() => document.querySelector<HTMLInputElement>('input[aria-label="Search places"]')?.focus()}><Search />Search a place</Button><Button variant="journalIcon" size="sm" onClick={() => setDropMode(true)}><MapPin />Drop a pin</Button></div>
+      <div><Button variant="journal" size="sm" onClick={() => { setEmptyHidden(true); const input = document.querySelector<HTMLInputElement>('input[aria-label="Search places"]'); input?.focus(); input?.scrollIntoView({ block: 'nearest' }); }}><Search />Search a place</Button><Button variant="journalIcon" size="sm" onClick={() => setDropMode(true)}><MapPin />Drop a pin</Button>{!planningBook && <Button variant="ghost" size="sm" className="empty-book-here" disabled={locating} onClick={logHere}><LocateFixed />I’m here</Button>}</div>
     </div>}
     {crewNudge && activeBook && !crewOpen && <div className="crew-nudge" role="status"><span><b>First pin saved.</b> Give your traveler a face?</span><Button variant="journal" size="sm" onClick={() => { setCrewNudge(false); openCrew(activeBook); }}><Users />Make my traveler</Button><Button variant="ghost" size="icon" aria-label="Not now" onClick={() => setCrewNudge(false)}><X /></Button></div>}
     {(storageError || actionError) && <div className="storage-error" role="alert">{storageError || actionError}{actionError && <Button variant="ghost" size="icon" aria-label="Dismiss message" onClick={() => setActionError('')}><X /></Button>}</div>}
