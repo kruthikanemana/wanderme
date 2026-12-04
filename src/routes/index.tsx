@@ -9,7 +9,8 @@ import { destinationSearch, type Destination } from '@/data/destinations';
 import journal from '@/assets/wanderme-journal.svg';
 import { memories } from '@/data/journey';
 import { useBooks } from '@/hooks/use-books';
-import { makeBook, type BookDetails, type BookKind } from '@/data/books';
+import { inTravelOrder, makeBook, type BookDetails, type BookKind } from '@/data/books';
+import { LandingGlobe, type GlobeStop } from '@/components/journey/LandingGlobe';
 import { BookLibrary } from '@/components/journey/BookLibrary';
 import { countdown, personalSummary, tripDates } from '@/data/personal';
 import { useProfile } from '@/hooks/use-profile';
@@ -33,6 +34,12 @@ function Welcome() {
   const { profile, loaded: profileLoaded, save: saveName } = useProfile();
   const [nameDraft, setNameDraft] = useState('');
   const [nameError, setNameError] = useState('');
+  // The landing globe draws the visitor's own trips in travel order; with none yet, the sample route.
+  const globe = useMemo<{ stops: GlobeStop[]; own: boolean }>(() => {
+    const visited = inTravelOrder(library.books.filter(book => book.kind !== 'planning').flatMap(book => book.places));
+    const source = visited.length ? visited : memories;
+    return { stops: source.map(place => ({ name: place.place, coordinates: place.coordinates })), own: visited.length > 0 };
+  }, [library.books]);
   const me = useMemo(() => personalSummary(library.books, new Date(), profile?.name ?? ''), [library.books, profile]);
   // First visit: ask for a name before anything else.
   const askName = profileLoaded && library.loaded && !profile && !library.books.length;
@@ -50,7 +57,7 @@ function Welcome() {
   return <main className="welcome-page">
     <header className="welcome-nav"><div className="brand"><MapPin /><span className="brand-word">WanderMe<span className="text-primary">.</span></span></div><span className="welcome-nav-note">{me?.name ? `${me.name}’s little world` : 'A world of little memories'}</span>{!askName && <Button variant="ghost" onClick={() => openBook('sample')}>See the sample <ArrowRight /></Button>}</header>
     {askName ? <section className="welcome-hero name-hero">
-      <img className="welcome-hero-image" src={journal} alt="" />
+      <LandingGlobe stops={globe.stops} label="A globe turning to where you are, with a sample trip drawing across it" className="name-globe" />
       <form className="name-card" onSubmit={event => { event.preventDefault(); setNameError(saveName(nameDraft) ?? ''); }}>
         <p className="welcome-eyebrow"><span /> HELLO, TRAVELER</p>
         <h1>First, what should we call you<span className="text-primary">?</span></h1>
@@ -75,6 +82,8 @@ function Welcome() {
           {me.latest ? <Button variant="journal" onClick={() => openSaved(me.latest!.id)}><BookOpen />Continue {me.latest.name}<ArrowRight /></Button> : <Button variant="journal" onClick={() => setOnboarding('visited')}><Stamp />Start my journey book<ArrowRight /></Button>}
         </div>
       </div>
+      <div className="hero-stage">
+      <LandingGlobe stops={globe.stops} focusStops={globe.own} label={globe.own ? 'A globe drawing your trips in the order you went' : 'A globe turning to where you are, with a sample trip drawing across it'} />
       <aside className="personal-card" aria-label="Your traveler">
         <span className="personal-avatar"><TravelerGroup looks={me.looks} /></span>
         {me.travelers.length > 1 && <p className="personal-crew"><Users size={13} />{me.travelers.join(', ')}</p>}
@@ -85,6 +94,7 @@ function Welcome() {
           <span>{me.nextTrip.places.length ? `${me.nextTrip.places.length} ${me.nextTrip.places.length === 1 ? 'place' : 'places'} pinned` : 'Nothing pinned yet'} <ArrowRight size={13} /></span>
         </button> : <button type="button" className="next-trip empty" onClick={() => setOnboarding('planning')}><small>NO TRIP PLANNED</small><b>Where to next?</b><span>Start a plan with friends <ArrowRight size={13} /></span></button>}
       </aside>
+      </div>
     </section> : <section className="welcome-hero">
       <img className="welcome-hero-image" src={journal} alt="An open travel journal with beach photographs, sketches and a seashell" />
       <div className="welcome-hero-copy"><p className="welcome-eyebrow"><span /> FOR THE PLACES THAT STAY WITH YOU</p><h1>WanderMe<span className="text-primary">.</span></h1><h2>Your travels,<br />mapped like a <em>story.</em></h2><p className="welcome-subtitle">Favorite cafes. Barefoot beaches. Beautiful wrong turns.<br className="desktop-break" /> Collect your little discoveries, and share them with friends.</p><div className="welcome-actions"><Button variant="journal" onClick={() => openBook('sample')}><BookOpen />Open Journey Book<ArrowRight /></Button><Button variant="journalIcon" onClick={() => setOnboarding('visited')}><Plus />Start your own</Button></div><p className="welcome-small"><Heart /> A little curiosity is all you need.</p></div>
