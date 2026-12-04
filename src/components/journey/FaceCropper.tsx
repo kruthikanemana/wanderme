@@ -6,13 +6,19 @@ import { cropFacePixels } from '@/lib/avatar';
 const STAGE = 260; const HOLE = 170;
 // Drag the photo and zoom until the face sits inside the circle. Works for one person or
 // for picking each face out of a group photo in turn.
-export function FaceCropper({ image, name, onDone, onCancel }: { image: HTMLImageElement; name: string; onDone: (pixels: Uint8ClampedArray, size: number) => void; onCancel: () => void }) {
+export interface FaceCircle { cx: number; cy: number; r: number }
+export function FaceCropper({ image, name, initial, onDone, onCancel }: { image: HTMLImageElement; name: string; initial?: FaceCircle | undefined; onDone: (pixels: Uint8ClampedArray, size: number, circle: FaceCircle) => void; onCancel: () => void }) {
   const cover = HOLE / Math.min(image.naturalWidth, image.naturalHeight);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   // A new photo or a new traveler starts centred and fully zoomed out.
-  useEffect(() => { setZoom(1); setOffset({ x: 0, y: 0 }); }, [image, name]);
+  // When the face was found automatically, start with the circle on it.
+  useEffect(() => {
+    if (!initial) { setZoom(1); setOffset({ x: 0, y: 0 }); return; }
+    const z = Math.max(1, Math.min(8, HOLE / (2 * initial.r) / cover)); const sc = cover * z;
+    setZoom(z); setOffset({ x: (image.naturalWidth / 2 - initial.cx) * sc, y: (image.naturalHeight / 2 - initial.cy) * sc });
+  }, [image, name, initial, cover]);
   const scale = cover * zoom;
   const width = image.naturalWidth * scale; const height = image.naturalHeight * scale;
   // Keep the circle covered by the photo.
@@ -22,7 +28,7 @@ export function FaceCropper({ image, name, onDone, onCancel }: { image: HTMLImag
   function done() {
     // Circle centre in image pixels.
     const cx = image.naturalWidth / 2 - pos.x / scale; const cy = image.naturalHeight / 2 - pos.y / scale;
-    onDone(cropFacePixels(image, cx, cy, HOLE / 2 / scale, 96), 96);
+    onDone(cropFacePixels(image, cx, cy, HOLE / 2 / scale, 96), 96, { cx, cy, r: HOLE / 2 / scale });
   }
   return <div className="face-cropper" role="group" aria-label={`Place ${name || 'your'} face in the circle`}>
     <p className="face-cropper-title">Move the photo so <b>{name || 'your'}</b>{name ? '’s' : ''} face fills the circle</p>

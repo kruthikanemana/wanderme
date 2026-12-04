@@ -1086,3 +1086,4 @@ body:has(.wander-app) { overscroll-behavior: none; }
   .globe-badge small { font-size: 10px; margin-top: 1px; }
 }
 @keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } }
+.face-read-note { font-size: 12px; color: var(--muted-foreground); background: var(--accent); border-radius: 6px; padding: 8px 10px; margin: 0 0 8px; }
