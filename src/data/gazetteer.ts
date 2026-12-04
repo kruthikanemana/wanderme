@@ -68,3 +68,24 @@ export function searchGazetteer(index: IndexedRow[], query: string, limit = 6, s
   scored.sort((a, b) => a.score - b.score);
   return scored.slice(0, limit).map(({ row }) => toDraft(row));
 }
+// Nearest town to a GPS fix, so "Log Here Now" can prefill the state and country without a reverse-geocoding service.
+export function nearestGazetteer(index: IndexedRow[], lat: number, lng: number, maxKm = 60): { town: string; state: string; country: string; km: number } | null {
+  const rad = Math.PI / 180;
+  let best: GazetteerRow | null = null; let bestKm = Infinity;
+  for (const { row } of index) {
+    if (row[1] !== 2) continue;
+    const dLat = (row[4] - lat) * rad; const dLng = (row[5] - lng) * rad;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat * rad) * Math.cos(row[4] * rad) * Math.sin(dLng / 2) ** 2;
+    const km = 12742 * Math.asin(Math.min(1, Math.sqrt(a)));
+    if (km < bestKm) { bestKm = km; best = row; }
+  }
+  if (!best || bestKm > maxKm) return null;
+  return { town: best[0], state: best[2], country: best[3], km: bestKm };
+}
+// A state or city by name, for flying to a region offline (optionally inside a country).
+export function findGazetteerPlace(index: IndexedRow[], name: string, country = ''): PlaceDraft | null {
+  const key = normalize(name); const inCountry = normalize(country);
+  const hits = index.filter(({ row, key: k }) => k === key && row[1] !== 0 && (!inCountry || normalize(row[3]) === inCountry));
+  hits.sort((a, b) => a.row[1] - b.row[1] || b.row[6] - a.row[6]);
+  return hits[0] ? toDraft(hits[0].row) : null;
+}

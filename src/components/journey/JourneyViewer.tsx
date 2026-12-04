@@ -10,7 +10,10 @@ import { LogPlaceCard } from '@/components/journey/LogPlaceCard';
 import { CategoryIcon } from '@/components/journey/CategoryIcon';
 import { categories, memories, nextMemory, verdictLabels, type Memory, type Category } from '@/data/journey';
 import { placeStats, photonResults, type MapFocus, type PlaceDraft } from '@/data/places';
-import { regionOf, recommendationHash, readRecommendations } from '@/data/regions';
+import { regionOf, recommendationHash, readRecommendations, readShareMeta } from '@/data/regions';
+import { findGazetteerPlace, loadGazetteer, nearestGazetteer } from '@/data/gazetteer';
+import { readProfile } from '@/hooks/use-profile';
+const OFFLINE_ONLY = import.meta.env['VITE_OFFLINE_SEARCH'] === '1';
 import { countryFocus, groupPlaces, visibleGlobePlaces } from '@/data/globe';
 import { TryFirst } from '@/components/journey/TryFirst';
 import { destinationSearch, type Destination } from '@/data/destinations';
@@ -81,6 +84,7 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
   }, [hash]);
   // A shared link keeps its places in the URL hash, so navigation inside it must carry the hash along.
   const sharedHash = sharedPlaces !== null ? hash : '';
+  const shareMeta = useMemo(() => readShareMeta(hash), [hash]);
   useEffect(() => {
     const changed = previousRegion.current !== region;
     previousRegion.current = region;
@@ -99,7 +103,20 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
       setFocus({ coordinates: first.coordinates, zoom: 12, bounds: regionalPlaces.map(place => place.coordinates), token: ++token.current });
       return;
     }
+    // The book's starting destination already carries coordinates from the pick, so fly there directly.
+    const start = activeBook?.startingDestination;
+    if (start && start.kind !== 'country' && start.name.toLowerCase() === region.toLowerCase()) {
+      setFocus({ coordinates: start.coordinates, zoom: Math.min(start.zoom, 10), token: ++token.current });
+      return;
+    }
     const controller = new AbortController();
+    const fromGazetteer = () => loadGazetteer().then(index => {
+      if (controller.signal.aborted) return;
+      const hit = findGazetteerPlace(index, region, country);
+      if (hit) setFocus({ coordinates: hit.coordinates, zoom: Math.min(hit.zoom, 10), token: ++token.current });
+      else setActionError(`Couldn’t locate ${region} right now. Try searching for it.`);
+    }).catch(() => { if (!controller.signal.aborted) setActionError(`Couldn’t locate ${region} right now. Try searching for it.`); });
+    if (OFFLINE_ONLY) { void fromGazetteer(); return () => controller.abort(); }
     const url = new URL(import.meta.env['VITE_PLACE_SEARCH_URL'] || 'https://photon.komoot.io/api/');
     url.searchParams.set('q', region); url.searchParams.set('limit', '1'); url.searchParams.set('lang', 'en');
     fetch(url, { signal: controller.signal }).then(async response => {
@@ -107,10 +124,10 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
       const result = photonResults(await response.json())[0];
       if (controller.signal.aborted) return;
       if (result) setFocus({ coordinates: result.coordinates, zoom: Math.min(result.zoom, 10), token: ++token.current });
-      else setActionError(`Couldn’t locate ${region}. No saved places in this region yet.`);
-    }).catch(() => { if (!controller.signal.aborted) setActionError(`Couldn’t locate ${region} right now. Try searching for it.`); });
+      else void fromGazetteer();
+    }).catch(() => { if (!controller.signal.aborted) void fromGazetteer(); });
     return () => controller.abort();
-  }, [region, regionalPlaces, country]);
+  }, [region, regionalPlaces, country, activeBook?.startingDestination]);
   const focusPlace = useCallback((place: Memory, showDrawer: boolean) => {
     pendingSelection.current = { place, showDrawer };
     setActive(place); setFocus({ coordinates: place.coordinates, zoom: memories.some(m => m.id === place.id) ? 10 : 16, token: ++token.current });
@@ -142,7 +159,13 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
     setLocating(true); const request = ++locateToken.current;
     navigator.geolocation.getCurrentPosition(position => {
       if (request !== locateToken.current) return;
-      startLog({ name: '', location: '', region, country: '', coordinates: [position.coords.latitude, position.coords.longitude], category: 'Hidden Gem', zoom: 17 });
+      const { latitude, longitude } = position.coords;
+      const begin = (near: ReturnType<typeof nearestGazetteer>) => {
+        if (request !== locateToken.current) return;
+        startLog({ name: '', location: near ? `Near ${near.town}${near.state && near.state !== near.town ? `, ${near.state}` : ''}` : '', region: near?.state || region || near?.town || '', country: near?.country || '', coordinates: [latitude, longitude], category: 'Hidden Gem', zoom: 17 });
+      };
+      // Prefill state and country from the nearest known town; the map's country polygons still fill country if this misses.
+      loadGazetteer().then(index => begin(nearestGazetteer(index, latitude, longitude))).catch(() => begin(null));
     }, error => {
       if (request !== locateToken.current) return;
       setLocating(false);
@@ -152,7 +175,7 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
   async function shareRegion() {
     setActionError(''); setCopyUrl('');
     try {
-      const url = new URL(window.location.href); url.pathname = `${import.meta.env.BASE_URL}journey`; url.searchParams.set('region', region); url.searchParams.set('country', region ? country : ''); url.searchParams.set('mode', 'creator'); url.searchParams.delete('action'); url.searchParams.delete('book'); url.hash = recommendationHash(region ? regionalPlaces : allPlaces, region);
+      const url = new URL(window.location.href); url.pathname = `${import.meta.env.BASE_URL}journey`; url.searchParams.set('region', region); url.searchParams.set('country', region ? country : ''); url.searchParams.set('mode', 'creator'); url.searchParams.delete('action'); url.searchParams.delete('book'); url.hash = recommendationHash(region ? regionalPlaces : allPlaces, region, { from: readProfile()?.name, book: activeBook?.name });
       try { await navigator.clipboard.writeText(url.toString()); setSavedNotice(region ? `${region} recommendations link copied` : 'Map link copied'); }
       catch { setCopyUrl(url.toString()); }
     } catch (error) { setActionError(error instanceof Error ? error.message : 'Couldn’t create this link. Please try again.'); }
@@ -207,7 +230,7 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
   if (creator && (!activeBook || storageError)) return <main className="book-unavailable"><BookOpen /><h1>{storageError ? 'Your library is unavailable' : 'Book not found'}</h1><p>{storageError || 'This book may have been deleted, or saved on another device.'}</p><Button asChild variant="journal"><Link to="/" search={{ region: '' }}>My Journey Books <ChevronRight /></Link></Button></main>;
   return <main className={`wander-app place-logger globe-journal ${nightTheme ? 'night-theme' : ''} ${creator ? 'creator-mode' : 'sample-mode'} ${drawerOpen ? 'memory-open' : ''} ${draft ? 'logging-open' : ''}`}>
     <ClientOnly fallback={<MapLoading />}><Suspense fallback={<MapLoading />}><JourneyMap places={visiblePlaces} country={country} region={region} onCountry={selectCountry} onRegion={(value, targetCountry) => { void navigate({ search: previous => ({ ...previous, country: targetCountry, region: value }), hash: sharedHash }); }} looks={crewLooks} nightTheme={nightTheme} daylight={daylight} seasonMonth={seasonMonth} active={active} focus={focus} draft={draft} dropMode={dropMode} onDrop={startLog} onMemory={selectMemory} onReady={onReady} onDraftCountry={onDraftCountry} /></Suspense></ClientOnly>
-    <header className="logger-header"><div className="logger-identity"><Button asChild variant="ghost" className="logger-brand brand" aria-label="Home — WanderMe"><Link to="/" search={{ region: '' }}><MapPin /><span className="brand-word">WanderMe<span className="text-primary">.</span></span></Link></Button><label className="sr-only" htmlFor="book-switcher">Switch journey book</label><select id="book-switcher" aria-label="Switch journey book" value={bookId || 'sample'} disabled={!loaded || !!storageError} onChange={event => { const id = event.target.value; if (id === 'sample') void navigate({ to: '/journey', search: { region: '', country: '', mode: 'sample', book: '', action: '' }, hash: '' }); else void navigate({ to: '/journey/$bookId', params: { bookId: id }, search: { region: '', country: '', mode: 'creator', book: '', action: '' }, hash: '' }); }}><option value="sample">{sharedPlaces !== null ? 'Shared recommendations' : 'Sample Journey'}</option>{library.books.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>{creator ? <PlaceSearch onSelect={startLog} onScope={place => setFocus({ coordinates: place.coordinates, zoom: place.zoom, token: ++token.current })} /> : <div className="globe-book-title"><BookOpen /><span>Sample Journey<small>India & Thailand · Four little memories</small></span></div>}<div className="logger-stats" aria-label="Place statistics"><Earth size={14} /><b>{stats.countries}</b> {stats.countries === 1 ? 'Country' : 'Countries'}<span>•</span><b>{stats.places}</b> {stats.places === 1 ? 'Place' : 'Places'}</div></header>
+    <header className="logger-header"><div className="logger-identity"><Button asChild variant="ghost" className="logger-brand brand" aria-label="Home — WanderMe"><Link to="/" search={{ region: '' }}><MapPin /><span className="brand-word">WanderMe<span className="text-primary">.</span></span></Link></Button><label className="sr-only" htmlFor="book-switcher">Switch journey book</label><select id="book-switcher" aria-label="Switch journey book" value={bookId || 'sample'} disabled={!loaded || !!storageError} onChange={event => { const id = event.target.value; if (id === 'sample') void navigate({ to: '/journey', search: { region: '', country: '', mode: 'sample', book: '', action: '' }, hash: '' }); else void navigate({ to: '/journey/$bookId', params: { bookId: id }, search: { region: '', country: '', mode: 'creator', book: '', action: '' }, hash: '' }); }}><option value="sample">{sharedPlaces !== null ? 'Shared recommendations' : 'Sample Journey'}</option>{library.books.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>{creator ? <PlaceSearch onSelect={startLog} onScope={place => setFocus({ coordinates: place.coordinates, zoom: place.zoom, token: ++token.current })} /> : <div className="globe-book-title"><BookOpen />{sharedPlaces !== null ? <span>{shareMeta.from ? `${shareMeta.from}’s ${region ? `${region} ` : ''}picks` : 'Shared recommendations'}<small>{[shareMeta.book, `${sharedPlaces.length} ${sharedPlaces.length === 1 ? 'place' : 'places'} from a friend`].filter(Boolean).join(' · ')}</small></span> : <span>Sample Journey<small>India & Thailand · Four little memories</small></span>}</div>}<div className="logger-stats" aria-label="Place statistics"><Earth size={14} /><b>{stats.countries}</b> {stats.countries === 1 ? 'Country' : 'Countries'}<span>•</span><b>{stats.places}</b> {stats.places === 1 ? 'Place' : 'Places'}</div></header>
     <div className="logger-left-tools"><Button variant="journalIcon" className="my-places-toggle" aria-expanded={listOpen} aria-controls="my-places-list" onClick={() => { setListOpen(v => !v); setDrawerOpen(false); setDraft(null); }}><List />{sharedPlaces !== null ? 'Shared Places' : 'My Places'}<span className="places-count">{stats.places}</span></Button><nav className="logger-breadcrumb" aria-label="Journey breadcrumb"><Button variant="ghost" size="sm" onClick={worldView}><Earth />World</Button>{(country || region) && <><ChevronRight /><Button variant="ghost" size="sm" onClick={() => selectCountry(country || regionalPlaces[0]?.country || '')}>{country || regionalPlaces[0]?.country || 'Region'}</Button></>}{region && <><ChevronRight /><Button variant="ghost" size="sm" onClick={() => { setActive(null); setDrawerOpen(false); setCategory(''); changeRegion(region); }}>{region}</Button></>}{active && <><ChevronRight /><Button variant="ghost" size="sm" aria-current="page" onClick={() => selectMemory(active)}>{active.place}</Button></>}</nav></div>
     <div className="region-tools">{region ? <Button variant="journalIcon" className="share-region-button" onClick={shareRegion} disabled={!visiblePlaces.length} title={`Share ${region} Recs`}><Share2 /><span>Share {region} Recs</span></Button> : creator && sharedPlaces === null && <Button variant="journalIcon" className="share-region-button" onClick={shareRegion} disabled={!allPlaces.length} title="Share Map"><Share2 /><span>Share Map</span></Button>}</div>
     {creator ? <Button variant={dropMode ? 'journal' : 'journalIcon'} className="drop-pin-toggle" aria-pressed={dropMode} onClick={() => { locateToken.current++; setLocating(false); setDropMode(v => !v); setDraft(null); setListOpen(false); setDrawerOpen(false); }}><Plus />{dropMode ? 'Cancel Pin' : 'Drop Pin'}</Button> : <Button variant="journal" className="drop-pin-toggle" onClick={() => setOnboarding(true)}><Sparkles />Create Your Own</Button>}
