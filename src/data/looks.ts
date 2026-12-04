@@ -13,6 +13,15 @@ export const lookSchema = z.object({
 });
 export type Look = z.infer<typeof lookSchema>;
 export const defaultLook: Look = { skin: skinTones[2], hair: hairColors[0], hairStyle: 'short', facialHair: 'none', glasses: false };
+// Unstyled travelers start different from each other, so a crew of three isn't three copies of one person (T-031).
+const starters: Look[] = [
+  { skin: skinTones[2], hair: hairColors[0], hairStyle: 'long', facialHair: 'none', glasses: false },
+  { skin: skinTones[3], hair: hairColors[1], hairStyle: 'short', facialHair: 'none', glasses: false },
+  { skin: skinTones[1], hair: hairColors[2], hairStyle: 'bun', facialHair: 'none', glasses: true },
+  { skin: skinTones[4], hair: hairColors[0], hairStyle: 'curly', facialHair: 'none', glasses: false },
+  { skin: skinTones[2], hair: hairColors[3], hairStyle: 'ponytail', facialHair: 'none', glasses: false },
+];
+export function starterLook(index: number): Look { return starters[((index % starters.length) + starters.length) % starters.length]!; }
 export const hairStyleLabels: Record<HairStyle, string> = { short: 'Short', long: 'Long', bun: 'Bun', curly: 'Curly', ponytail: 'Ponytail', buzz: 'Buzz cut', bald: 'Bald' };
 export const facialHairLabels: Record<FacialHair, string> = { none: 'None', stubble: 'Stubble', beard: 'Beard', mustache: 'Mustache' };
 

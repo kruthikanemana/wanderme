@@ -8,7 +8,7 @@ import { PlaceSearch } from './PlaceSearch';
 import { TravelerGroup } from './Traveler';
 import { FaceCropper } from './FaceCropper';
 import { loadImage } from '@/lib/avatar';
-import { defaultLook, facialHairLabels, facialHairs, hairColors, hairStyleLabels, hairStyles, lookFromPixels, skinTones, type Look } from '@/data/looks';
+import { starterLook, facialHairLabels, facialHairs, hairColors, hairStyleLabels, hairStyles, lookFromPixels, skinTones, type Look } from '@/data/looks';
 export { CrewEditor };
 
 export function TryFirst({ open, onOpenChange, onComplete, defaultKind = 'visited', defaults = {} }: {
@@ -79,7 +79,7 @@ function CrewEditor({ names, looks, onChange, onError }: { names: string[]; look
   const [busy, setBusy] = useState(false);
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.src); }, [photo]);
   useEffect(() => { if (editing >= names.length) setEditing(0); }, [names.length, editing]);
-  const look = looks[editing] ?? defaultLook;
+  const look = looks[editing] ?? starterLook(editing);
   function setLook(index: number, next: Look) { onChange(names.map((_, i) => i === index ? next : looks[i] ?? null)); }
   function patch(change: Partial<Look>) { setLook(editing, { ...look, ...change }); }
   async function pickPhoto(file: File | undefined) {
@@ -92,9 +92,9 @@ function CrewEditor({ names, looks, onChange, onError }: { names: string[]; look
   const who = names[editing] || 'You';
   return <div className="avatar-field"><span className="log-label">{group ? 'Your Crew' : 'Your Traveler'} <span>a drawn character; photos are only used to match colours</span></span>
     <div className="crew-preview"><TravelerGroup looks={names.map((_, i) => looks[i] ?? null)} /></div>
-    {group && <div className="crew-tabs" role="tablist" aria-label="Choose a traveler to style">{names.map((person, i) => <button type="button" role="tab" aria-selected={editing === i} key={`${person}-${i}`} className={editing === i ? 'selected' : ''} onClick={() => { setEditing(i); setCropping(null); }}><TravelerGroup looks={[looks[i] ?? null]} /><small>{person}</small></button>)}</div>}
+    {group && <div className="crew-tabs" role="tablist" aria-label="Choose a traveler to style">{names.map((person, i) => <button type="button" role="tab" aria-selected={editing === i} key={`${person}-${i}`} className={editing === i ? 'selected' : ''} onClick={() => { setEditing(i); setCropping(null); }}><TravelerGroup looks={[looks[i] ?? starterLook(i)]} /><small>{person}</small></button>)}</div>}
     {cropping !== null && photo ? <FaceCropper image={photo} name={names[cropping] ?? ''} onCancel={() => setCropping(null)} onDone={(pixels, size) => {
-      const matched = lookFromPixels(pixels, size, looks[cropping] ?? defaultLook); setLook(cropping, matched);
+      const matched = lookFromPixels(pixels, size, looks[cropping] ?? starterLook(cropping)); setLook(cropping, matched);
       setEditing(cropping); setCropping(null);
     }} />
     : <div className="look-builder" aria-label={`Style ${who}`}>
