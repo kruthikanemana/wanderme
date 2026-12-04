@@ -97,7 +97,7 @@ function Welcome() {
           <b>{me.nextTrip.name}</b>
           <span>{tripDates(me.nextTrip)}{me.nextTrip.travelers.length ? ` · ${me.nextTrip.travelers.length} going` : ''}</span>
           <span>{me.nextTrip.places.length ? `${me.nextTrip.places.length} ${me.nextTrip.places.length === 1 ? 'place' : 'places'} pinned` : 'Nothing pinned yet'} <ArrowRight size={13} /></span>
-        </button> : <button type="button" className="next-trip empty" onClick={() => setOnboarding('planning')}><small>NO TRIP PLANNED</small><b>Where to next?</b><span>Start a plan with friends <ArrowRight size={13} /></span></button>}
+        </button> : <button type="button" className="next-trip empty" onClick={() => setOnboarding('planning')}><small>NO TRIP PLANNED</small><b>Where to next?</b><span>Start a trip plan <ArrowRight size={13} /></span></button>}
       </aside>
       </div>
     </section> : <section className="welcome-hero">
