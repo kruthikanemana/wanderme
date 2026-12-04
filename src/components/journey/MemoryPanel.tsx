@@ -1,11 +1,11 @@
-import { CalendarDays, ArrowRight, MapPin, X, Heart } from 'lucide-react';
+import { CalendarDays, ArrowRight, MapPin, Pencil, X, Heart } from 'lucide-react';
 import { Drawer as DrawerPrimitive } from 'vaul';
 import { Button } from '@/components/ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { CategoryIcon } from './CategoryIcon';
 import { formatDate, nextMemory, verdictLabels, type Memory } from '@/data/journey';
 import { regionOf } from '@/data/regions';
-interface Props { places: Memory[]; memory: Memory | null; onClose: () => void; onNext: () => void; }
+interface Props { places: Memory[]; memory: Memory | null; onClose: () => void; onNext: () => void; onEdit?: ((memory: Memory) => void) | undefined; }
 // How far and which way the next stop is, so "Next" feels like travelling rather than paging.
 function legTo(from: Memory, to: Memory): string {
   const rad = Math.PI / 180; const [lat1, lng1] = from.coordinates; const [lat2, lng2] = to.coordinates;
@@ -18,7 +18,7 @@ function legTo(from: Memory, to: Memory): string {
   const way = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(bearing / 45) % 8];
   return `${km < 10 ? km.toFixed(1) : Math.round(km).toLocaleString()} km ${way}`;
 }
-function MemoryContent({ memory, places, onClose, onNext }: { places: Memory[]; memory: Memory; onClose: () => void; onNext: () => void }) {
+function MemoryContent({ memory, places, onClose, onNext, onEdit }: { places: Memory[]; memory: Memory; onClose: () => void; onNext: () => void; onEdit?: ((memory: Memory) => void) | undefined }) {
   const index = places.findIndex(p => p.id === memory.id);
   const next = places.length > 1 ? nextMemory(memory.id, places) : null;
   const looping = index === places.length - 1;
@@ -28,6 +28,7 @@ function MemoryContent({ memory, places, onClose, onNext }: { places: Memory[]; 
     <div className="memory-photo-wrap">{memory.photo ? <img className="memory-photo" src={memory.photo} alt={`${memory.place}, ${memory.country}`} /> : <div className="memory-photo-empty"><CategoryIcon category={memory.category} /><span>{memory.category}</span></div>}
       {memory.photo && <span className="memory-category-chip"><CategoryIcon category={memory.category} />{memory.category}</span>}
       {memory.verdict && <span className={`memory-stamp ${verdictClass}`}>{verdictLabels[memory.verdict]}</span>}
+      {onEdit && <Button variant="journalIcon" size="sm" className="memory-edit" onClick={() => onEdit(memory)} aria-label={`Edit ${memory.place}`}><Pencil />Edit</Button>}
       <Button variant="journalIcon" size="icon" className="memory-close" onClick={onClose} aria-label="Close memory"><X /></Button></div>
     <div className="memory-body">
       <div className="memory-eyebrow"><MapPin size={13} /> {where}<span>{String(index + 1).padStart(2, '0')} / {String(places.length).padStart(2, '0')}</span></div>
@@ -41,8 +42,8 @@ function MemoryContent({ memory, places, onClose, onNext }: { places: Memory[]; 
     </div>
   </>;
 }
-export function MemoryPanel({ memory, places, onClose, onNext }: Props) {
+export function MemoryPanel({ memory, places, onClose, onNext, onEdit }: Props) {
   const mobile = useIsMobile();
-  if (mobile) return <DrawerPrimitive.Root open={Boolean(memory)} onOpenChange={open => { if (!open) onClose(); }} modal={false} shouldScaleBackground={false}><DrawerPrimitive.Portal><DrawerPrimitive.Content className="mobile-memory-panel" aria-describedby={undefined}><div className="sheet-handle" /><DrawerPrimitive.Title className="sr-only">{memory?.place} memory</DrawerPrimitive.Title>{memory && <MemoryContent places={places} memory={memory} onClose={onClose} onNext={onNext} />}</DrawerPrimitive.Content></DrawerPrimitive.Portal></DrawerPrimitive.Root>;
-  return memory ? <aside className="desktop-memory-panel" aria-label={`${memory.place} memory`} key={memory.id}><MemoryContent places={places} memory={memory} onClose={onClose} onNext={onNext} /></aside> : null;
+  if (mobile) return <DrawerPrimitive.Root open={Boolean(memory)} onOpenChange={open => { if (!open) onClose(); }} modal={false} shouldScaleBackground={false}><DrawerPrimitive.Portal><DrawerPrimitive.Content className="mobile-memory-panel" aria-describedby={undefined}><div className="sheet-handle" /><DrawerPrimitive.Title className="sr-only">{memory?.place} memory</DrawerPrimitive.Title>{memory && <MemoryContent places={places} memory={memory} onClose={onClose} onNext={onNext} onEdit={onEdit} />}</DrawerPrimitive.Content></DrawerPrimitive.Portal></DrawerPrimitive.Root>;
+  return memory ? <aside className="desktop-memory-panel" aria-label={`${memory.place} memory`} key={memory.id}><MemoryContent places={places} memory={memory} onClose={onClose} onNext={onNext} onEdit={onEdit} /></aside> : null;
 }

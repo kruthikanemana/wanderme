@@ -16,13 +16,13 @@ export function regionNames(places: Memory[]): string[] {
 }
 const shareSchema = z.object({ version: z.literal(1), places: z.array(placeSchema).max(200) });
 // Who shared the link and from which book, so the friend opening it knows whose picks these are.
-export interface ShareMeta { from?: string | undefined; book?: string | undefined }
-const metaSchema = z.object({ from: z.string().trim().max(40).optional().catch(undefined), book: z.string().trim().max(100).optional().catch(undefined) });
+export interface ShareMeta { from?: string | undefined; book?: string | undefined; view?: 'route' | 'picks' | undefined }
+const metaSchema = z.object({ from: z.string().trim().max(40).optional().catch(undefined), book: z.string().trim().max(100).optional().catch(undefined), view: z.enum(['route', 'picks']).optional().catch(undefined) });
 export function recommendationHash(places: Memory[], region: string, meta: ShareMeta = {}): string {
   const selected = placesInRegion(places, region);
   // An empty region shares every place in the book.
   if (!selected.length) throw new Error(region.trim() ? 'There are no recommendations in this region yet.' : 'Add a place before sharing your map.');
-  const payload = JSON.stringify({ version: 1, ...(meta.from ? { from: meta.from.slice(0, 40) } : {}), ...(meta.book ? { book: meta.book.slice(0, 100) } : {}), places: selected.map(place => ({ ...place, region: regionOf(place), photo: '' })) });
+  const payload = JSON.stringify({ version: 1, ...(meta.from ? { from: meta.from.slice(0, 40) } : {}), ...(meta.book ? { book: meta.book.slice(0, 100) } : {}), ...(meta.view ? { view: meta.view } : {}), places: selected.map(place => ({ ...place, region: regionOf(place), photo: '' })) });
   const hash = new URLSearchParams({ recs: payload }).toString();
   if (hash.length > 60000 || selected.length > 200) throw new Error(region.trim() ? 'This collection is too large for one link. Share a smaller region.' : 'Your map is too large for one link. Share a region instead.');
   return hash;
@@ -38,6 +38,6 @@ export function readRecommendations(hash: string, region: string): Memory[] | nu
     const raw = new URLSearchParams(hash.replace(/^#/, '')).get('recs');
     if (!raw || raw.length > 60000) return {};
     const meta = metaSchema.parse(JSON.parse(raw));
-    return { ...(meta.from ? { from: meta.from } : {}), ...(meta.book ? { book: meta.book } : {}) };
+    return { ...(meta.from ? { from: meta.from } : {}), ...(meta.book ? { book: meta.book } : {}), ...(meta.view ? { view: meta.view } : {}) };
   } catch { return {}; }
 }

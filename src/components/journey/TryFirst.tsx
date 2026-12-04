@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, BookOpen, CalendarDays, Camera, Earth, MapPin, Stamp, Users, X } from 'lucide-react';
+import { ArrowRight, BookOpen, CalendarDays, Camera, Earth, MapPin, Sparkles, Stamp, Users, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { destinationFromPlace, type Destination } from '@/data/destinations';
@@ -8,7 +8,7 @@ import { PlaceSearch } from './PlaceSearch';
 import { TravelerGroup } from './Traveler';
 import { FaceCropper } from './FaceCropper';
 import { loadImage } from '@/lib/avatar';
-import { defaultLook, facialHairLabels, facialHairs, hairColors, hairStyleLabels, hairStyles, lookFromPixels, skinTones, type Look } from '@/data/looks';
+import { starterLook, facialHairLabels, facialHairs, hairColors, hairStyleLabels, hairStyles, lookFromPixels, skinTones, type Look } from '@/data/looks';
 export { CrewEditor };
 
 export function TryFirst({ open, onOpenChange, onComplete, defaultKind = 'visited', defaults = {} }: {
@@ -55,7 +55,7 @@ export function TryFirst({ open, onOpenChange, onComplete, defaultKind = 'visite
         <label className="log-label" htmlFor="journey-travelers"><Users size={12} />{planning ? 'Who’s going' : 'Travelers'} <span>separate names with commas</span></label>
         <input id="journey-travelers" maxLength={300} placeholder={planning ? 'e.g., Kru, Arjun, Meera' : 'e.g., Kru'} value={travelerText} onChange={event => setTravelers(event.target.value)} />
         {planning && <div className="trip-dates"><div><label className="log-label" htmlFor="trip-start">From</label><input id="trip-start" type="date" value={tripStart} onChange={event => setTripStart(event.target.value)} /></div><div><label className="log-label" htmlFor="trip-end">To</label><input id="trip-end" type="date" min={tripStart || undefined} value={tripEnd} onChange={event => setTripEnd(event.target.value)} /></div></div>}
-        <CrewEditor names={slots} looks={currentLooks} onChange={setLooks} onError={setError} />
+        {<details className="crew-later"><summary><Sparkles size={13} />Style your traveler <span>optional, you can do it after your first pin</span></summary><CrewEditor names={slots} looks={currentLooks} onChange={setLooks} onError={setError} /></details>}
         <div className="destination-field"><span className="log-label">{planning ? 'Where to' : 'Starting Destination'} <span>optional</span></span>
           {destination ? <div className="selected-destination"><MapPin /><span><b>{destination.name}</b><small>{destination.country}</small></span><Button type="button" variant="ghost" size="icon" aria-label="Clear destination" onClick={() => setDestination(null)}><X /></Button></div> : <PlaceSearch destinationsOnly onSelect={place => setDestination(destinationFromPlace(place))} />}
         </div>
@@ -70,6 +70,8 @@ export function TryFirst({ open, onOpenChange, onComplete, defaultKind = 'visite
 
 // Names in, one drawn look per name out. A photo only pre-fills skin tone and hair colour;
 // it is never stored or drawn. One group photo stays open so each person can be matched in turn.
+const skinToneNames = ['very light', 'light', 'light medium', 'medium', 'medium tan', 'tan', 'deep', 'very deep'];
+const hairColorNames = ['black', 'dark brown', 'brown', 'light brown', 'golden', 'blonde', 'grey', 'white', 'red', 'blue'];
 function CrewEditor({ names, looks, onChange, onError }: { names: string[]; looks: (Look | null)[]; onChange: (looks: (Look | null)[]) => void; onError: (message: string) => void }) {
   const [photo, setPhoto] = useState<HTMLImageElement | null>(null);
   const [cropping, setCropping] = useState<number | null>(null);
@@ -77,7 +79,7 @@ function CrewEditor({ names, looks, onChange, onError }: { names: string[]; look
   const [busy, setBusy] = useState(false);
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.src); }, [photo]);
   useEffect(() => { if (editing >= names.length) setEditing(0); }, [names.length, editing]);
-  const look = looks[editing] ?? defaultLook;
+  const look = looks[editing] ?? starterLook(editing);
   function setLook(index: number, next: Look) { onChange(names.map((_, i) => i === index ? next : looks[i] ?? null)); }
   function patch(change: Partial<Look>) { setLook(editing, { ...look, ...change }); }
   async function pickPhoto(file: File | undefined) {
@@ -90,9 +92,9 @@ function CrewEditor({ names, looks, onChange, onError }: { names: string[]; look
   const who = names[editing] || 'You';
   return <div className="avatar-field"><span className="log-label">{group ? 'Your Crew' : 'Your Traveler'} <span>a drawn character; photos are only used to match colours</span></span>
     <div className="crew-preview"><TravelerGroup looks={names.map((_, i) => looks[i] ?? null)} /></div>
-    {group && <div className="crew-tabs" role="tablist" aria-label="Choose a traveler to style">{names.map((person, i) => <button type="button" role="tab" aria-selected={editing === i} key={`${person}-${i}`} className={editing === i ? 'selected' : ''} onClick={() => { setEditing(i); setCropping(null); }}><TravelerGroup looks={[looks[i] ?? null]} /><small>{person}</small></button>)}</div>}
+    {group && <div className="crew-tabs" role="tablist" aria-label="Choose a traveler to style">{names.map((person, i) => <button type="button" role="tab" aria-selected={editing === i} key={`${person}-${i}`} className={editing === i ? 'selected' : ''} onClick={() => { setEditing(i); setCropping(null); }}><TravelerGroup looks={[looks[i] ?? starterLook(i)]} /><small>{person}</small></button>)}</div>}
     {cropping !== null && photo ? <FaceCropper image={photo} name={names[cropping] ?? ''} onCancel={() => setCropping(null)} onDone={(pixels, size) => {
-      const matched = lookFromPixels(pixels, size, looks[cropping] ?? defaultLook); setLook(cropping, matched);
+      const matched = lookFromPixels(pixels, size, looks[cropping] ?? starterLook(cropping)); setLook(cropping, matched);
       setEditing(cropping); setCropping(null);
     }} />
     : <div className="look-builder" aria-label={`Style ${who}`}>
@@ -101,8 +103,8 @@ function CrewEditor({ names, looks, onChange, onError }: { names: string[]; look
         <input id="traveler-photo" className="sr-only" type="file" accept="image/*" disabled={busy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void pickPhoto(file); }} />
         {photo && <Button type="button" variant="ghost" size="sm" onClick={() => setCropping(editing)}>Use the same photo for {who}</Button>}
       </div>
-      <div className="look-row"><span>Skin</span><div className="swatches">{skinTones.map(color => <button type="button" key={color} className={`swatch ${look.skin === color ? 'selected' : ''}`} style={{ background: color }} aria-label={`Skin tone ${color}`} aria-pressed={look.skin === color} onClick={() => patch({ skin: color })} />)}</div></div>
-      <div className="look-row"><span>Hair</span><div className="swatches">{hairColors.map(color => <button type="button" key={color} className={`swatch ${look.hair === color ? 'selected' : ''}`} style={{ background: color }} aria-label={`Hair colour ${color}`} aria-pressed={look.hair === color} onClick={() => patch({ hair: color })} />)}</div></div>
+      <div className="look-row"><span>Skin</span><div className="swatches">{skinTones.map((color, i) => <button type="button" key={color} className={`swatch ${look.skin === color ? 'selected' : ''}`} style={{ background: color }} aria-label={`Skin tone ${i + 1} of ${skinTones.length}, ${skinToneNames[i]}`} aria-pressed={look.skin === color} onClick={() => patch({ skin: color })} />)}</div></div>
+      <div className="look-row"><span>Hair</span><div className="swatches">{hairColors.map((color, i) => <button type="button" key={color} className={`swatch ${look.hair === color ? 'selected' : ''}`} style={{ background: color }} aria-label={`Hair colour: ${hairColorNames[i]}`} aria-pressed={look.hair === color} onClick={() => patch({ hair: color })} />)}</div></div>
       <div className="look-row"><span>Style</span><div className="chips">{hairStyles.map(style => <button type="button" key={style} className={`chip ${look.hairStyle === style ? 'selected' : ''}`} aria-pressed={look.hairStyle === style} onClick={() => patch({ hairStyle: style })}>{hairStyleLabels[style]}</button>)}</div></div>
       <div className="look-row"><span>Face</span><div className="chips">{facialHairs.map(kind => <button type="button" key={kind} className={`chip ${look.facialHair === kind ? 'selected' : ''}`} aria-pressed={look.facialHair === kind} onClick={() => patch({ facialHair: kind })}>{facialHairLabels[kind]}</button>)}<button type="button" className={`chip ${look.glasses ? 'selected' : ''}`} aria-pressed={look.glasses} onClick={() => patch({ glasses: !look.glasses })}>Glasses</button></div></div>
     </div>}

@@ -70,6 +70,21 @@ export function addBookPlace(books: JourneyBook[], id: string, place: Memory): J
   if (!books.some(book => book.id === id)) throw new Error('This book no longer exists. Return home to choose another book.');
   return books.map(book => book.id === id ? { ...book, places: [...book.places, placeSchema.parse(place)] } : book);
 }
+// Edit a memory in place (same id), or remove it. Both throw if the book or the memory is gone.
+export function updateBookPlace(books: JourneyBook[], id: string, place: Memory): JourneyBook[] {
+  const book = books.find(item => item.id === id);
+  if (!book) throw new Error('This book no longer exists. Return home to choose another book.');
+  if (!book.places.some(item => item.id === place.id)) throw new Error('This memory no longer exists.');
+  return books.map(item => item.id === id ? { ...item, places: item.places.map(old => old.id === place.id ? placeSchema.parse(place) : old) } : item);
+}
+export function removeBookPlace(books: JourneyBook[], id: string, placeId: string): JourneyBook[] {
+  if (!books.some(item => item.id === id)) throw new Error('This book no longer exists. Return home to choose another book.');
+  return books.map(item => item.id === id ? { ...item, places: item.places.filter(old => old.id !== placeId) } : item);
+}
+// Stops in travel order: by visit date, and in the order they were logged within a day.
+export function inTravelOrder(places: Memory[]): Memory[] {
+  return places.map((place, index) => ({ place, index })).sort((a, b) => a.place.date.localeCompare(b.place.date) || a.index - b.index).map(({ place }) => place);
+}
 export function readBookLibrary(storage: Pick<Storage, 'getItem' | 'setItem'>): JourneyBook[] {
   const raw = storage.getItem(BOOKS_KEY);
   if (raw !== null) return parseBooks(raw);
@@ -79,4 +94,22 @@ export function readBookLibrary(storage: Pick<Storage, 'getItem' | 'setItem'>): 
   // Record migration even for an empty library; never recreate a deleted legacy book.
   storage.setItem(BOOKS_KEY, JSON.stringify(books));
   return books;
+}// Backup file: every book on this device, so a cleared browser (Safari wipes idle sites) isn't the end of them.
+export function backupFile(books: JourneyBook[]): string {
+  return JSON.stringify({ app: 'wanderme', version: 1, exportedAt: new Date().toISOString(), books }, null, 1);
 }
+// Restore adds books that aren't here yet and replaces ones with the same id; it never drops what is already here.
+export function mergeBackup(current: JourneyBook[], raw: string): { books: JourneyBook[]; added: number; replaced: number } {
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { throw new Error('That file isn’t a WanderMe backup.'); }
+  const list = parsed && typeof parsed === 'object' && 'books' in parsed ? (parsed as { books: unknown }).books : null;
+  const result = z.array(bookSchema).safeParse(list);
+  if (!result.success) throw new Error('That file isn’t a WanderMe backup.');
+  const incoming = new Map(result.data.map(book => [book.id, book]));
+  const replaced = current.filter(book => incoming.has(book.id)).length;
+  const books = [...current.map(book => incoming.get(book.id) ?? book), ...result.data.filter(book => !current.some(old => old.id === book.id))];
+  return { books, added: books.length - current.length, replaced };
+}
+// Rough size of the library in browser storage; most browsers allow about 5 MB per site.
+export function librarySize(books: JourneyBook[]): number { return JSON.stringify(books).length * 2; }
+export const STORAGE_SOFT_LIMIT = 4 * 1024 * 1024;

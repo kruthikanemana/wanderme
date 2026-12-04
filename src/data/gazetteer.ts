@@ -29,9 +29,12 @@ function inScope(row: GazetteerRow, scope: SearchScope): boolean {
   if (scope.country && !scope.state && row[1] === 0) return false;
   return true;
 }
+// Disputed areas are labelled by their own name only, rather than taking a side.
+const DISPUTED = new Set(['crimea', 'sevastopol']);
 function toDraft([name, kind, state, country, lat, lng]: GazetteerRow): PlaceDraft {
+  const neutral = DISPUTED.has(normalize(state)) || DISPUTED.has(normalize(name));
   return {
-    name, country, location: [...new Set([state, country].filter(part => part && part !== name))].join(', '),
+    name, country: neutral ? '' : country, location: [...new Set([state, neutral ? '' : country].filter(part => part && part !== name))].join(', '),
     region: kind === 2 ? state || name : kind === 1 ? name : name,
     coordinates: [lat, lng], category: 'Hidden Gem', zoom: kind === 0 ? 4 : kind === 1 ? 7 : 12, destinationKind: kindName[kind],
   };
@@ -48,12 +51,27 @@ export function suggestGazetteer(index: IndexedRow[], scope: SearchScope, limit 
   return inside.filter(({ row }) => row[1] === 1)
     .sort((a, b) => (weight.get(b.row[0]) ?? 0) - (weight.get(a.row[0]) ?? 0) || b.row[6] - a.row[6] || a.key.localeCompare(b.key)).slice(0, limit).map(({ row }) => toDraft(row));
 }
+// Every state row carries the same flat rank, so weigh a state by the people in its towns (Kerala outranks Kermanshah).
+const stateWeightCache = new WeakMap<IndexedRow[], Map<string, number>>();
+function stateWeights(index: IndexedRow[]): Map<string, number> {
+  let weights = stateWeightCache.get(index);
+  if (!weights) {
+    weights = new Map();
+    for (const { row } of index) if (row[1] === 2) { const key = normalize(`${row[2]}|${row[3]}`); weights.set(key, (weights.get(key) ?? 0) + row[6]); }
+    stateWeightCache.set(index, weights);
+  }
+  return weights;
+}
+function sizeOf(row: GazetteerRow, weights: Map<string, number>): number {
+  return row[1] === 1 ? weights.get(normalize(`${row[0]}|${row[3]}`)) ?? 0 : row[6];
+}
 export function searchGazetteer(index: IndexedRow[], query: string, limit = 6, scope: SearchScope = {}): PlaceDraft[] {
   // "manali himachal" matches the name on the first word and the state or country on the rest.
   const [head = '', ...rest] = normalize(query).split(' ');
   if (head.length < 2) return [];
   const tail = rest.join(' ');
   const scored: { row: GazetteerRow; score: number }[] = [];
+  const weights = stateWeights(index);
   for (const { row, key } of index) {
     if (!inScope(row, scope)) continue;
     let score: number;
@@ -63,10 +81,14 @@ export function searchGazetteer(index: IndexedRow[], query: string, limit = 6, s
     else if (tail && key.startsWith(head) && normalize(`${row[2]} ${row[3]}`).includes(tail)) score = 1.5;
     else if (!tail && key.split(' ').some(word => word.startsWith(head))) score = 2;
     else continue;
-    scored.push({ row, score: score + (row[1] === 2 ? 0.1 : 0) - Math.log10(row[6] + 1) / 100 });
+    // On a prefix match, states and countries rank above towns (Kerala before Kermanshah); exact names go by size (Kochi, India before Kōchi, Japan).
+    scored.push({ row, score: score + (score === 0 ? 0 : row[1] === 2 ? 0.1 : row[1] === 1 ? -0.05 : -0.1) - Math.log10(sizeOf(row, weights) + 1) / 100 });
   }
   scored.sort((a, b) => a.score - b.score);
-  return scored.slice(0, limit).map(({ row }) => toDraft(row));
+  // The source data repeats some places (Kerman, Iran twice); keep one of each name, state and country.
+  const seen = new Set<string>();
+  return scored.filter(({ row }) => { const key = normalize(`${row[0]}|${row[1]}|${row[2]}|${row[3]}`); if (seen.has(key)) return false; seen.add(key); return true; })
+    .slice(0, limit).map(({ row }) => toDraft(row));
 }
 // Nearest town to a GPS fix, so "Log Here Now" can prefill the state and country without a reverse-geocoding service.
 export function nearestGazetteer(index: IndexedRow[], lat: number, lng: number, maxKm = 60): { town: string; state: string; country: string; km: number } | null {
