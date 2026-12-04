@@ -100,7 +100,7 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
     if (!region) { if (changed && !country) setFocus(null); return; }
     const first = regionalPlaces[0];
     if (first) {
-      setFocus({ coordinates: first.coordinates, zoom: 12, bounds: regionalPlaces.map(place => place.coordinates), token: ++token.current });
+      setFocus({ coordinates: first.coordinates, zoom: regionalPlaces.length > 1 ? 12 : 10, bounds: regionalPlaces.map(place => place.coordinates), token: ++token.current });
       return;
     }
     // The book's starting destination already carries coordinates from the pick, so fly there directly.

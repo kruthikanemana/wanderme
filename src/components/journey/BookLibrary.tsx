@@ -20,7 +20,7 @@ export function BookLibrary({ books, loaded, error, update, onCreate }: {
     catch (cause) { setActionError(cause instanceof Error ? cause.message : 'Couldn’t save your change. Please try again.'); }
   }
   return <section className="book-library" aria-labelledby="books-heading">
-    <div className="book-library-heading"><div><span className="overview-eyebrow">YOUR COLLECTION</span><h2 id="books-heading">My Journey Books<span className="text-primary">.</span></h2></div><div className="book-library-actions"><Button variant="journalIcon" onClick={() => onCreate('planning')} disabled={!loaded || !!error}><CalendarDays />Plan a Trip</Button><Button variant="journal" onClick={() => onCreate('visited')} disabled={!loaded || !!error}><Plus />New Journey Book</Button></div></div>
+    <div className="book-library-heading"><div><span className="overview-eyebrow">YOUR COLLECTION</span><h2 id="books-heading">My Journey Books<span className="text-primary">.</span></h2></div><div className="book-library-actions"><Button variant="journalIcon" onClick={() => onCreate('visited')} disabled={!loaded || !!error}><Plus />New book</Button></div></div>
     {error && <p className="log-error" role="alert">{error}</p>}
     {!loaded && <p role="status">Opening your library…</p>}
     {loaded && !books.length && !error && <p className="book-library-empty">Your next chapter starts here.</p>}

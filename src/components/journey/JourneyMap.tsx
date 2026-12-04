@@ -71,6 +71,7 @@ export default function JourneyMap(props: Props) {
   const traveler = useRef<Marker | null>(null);
   // Bumped on every style load so overlay layers get re-added after a basemap swap.
   const [styleVersion, setStyleVersion] = useState(0);
+  const lastLevel = useRef('');
   const fallback = useRef(OFFLINE_BASEMAP);
   useEffect(() => {
     if (!container.current) return;
@@ -112,11 +113,14 @@ export default function JourneyMap(props: Props) {
     const mobile = window.innerWidth < 768;
     if (!props.focus) { map.flyTo({ center: [85, 20], zoom: mobile ? 1.05 : 1.6, pitch: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: reduced ? 0 : 1200 }); return; }
     const focus = props.focus;
-    const padding = mobile ? { top: 225, bottom: 135, left: 45, right: 45 } : { top: 180, bottom: 120, left: 160, right: props.active || props.draft ? 430 : 160 };
+    const padding = mobile ? { top: 300, bottom: 210, left: 45, right: 45 } : { top: 180, bottom: 120, left: 160, right: props.active || props.draft ? 430 : 160 };
+    // Deeper levels tilt the camera so a state or city reads as a place you are arriving in, not a flat map.
+    const pitch = reduced ? 0 : focus.zoom >= 9 ? 35 : focus.zoom >= 5 ? 20 : 0;
+    const easing = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
     if (focus.bounds && focus.bounds.length > 1) {
       const lngs = focus.bounds.map(point => point[1]); const lats = focus.bounds.map(point => point[0]);
-      map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding, maxZoom: focus.zoom, duration: reduced ? 0 : 1100 });
-    } else map.flyTo({ center: [focus.coordinates[1], focus.coordinates[0]], zoom: focus.zoom, padding, duration: reduced ? 0 : 1100 });
+      map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding, maxZoom: focus.zoom, pitch, easing, duration: reduced ? 0 : 1300 });
+    } else map.flyTo({ center: [focus.coordinates[1], focus.coordinates[0]], zoom: focus.zoom, pitch, padding, easing, curve: 1.6, duration: reduced ? 0 : 1300 });
   }, [map, props.focus]);
   useEffect(() => {
     if (!world || !props.draft || props.draft.country) return;
@@ -185,6 +189,18 @@ export default function JourneyMap(props: Props) {
       map.addLayer({ id: 'visited-border', type: 'line', source: 'visited-countries', paint: { 'line-color': mapColor('--map-country-border'), 'line-width': 1 } });
     }
   }, [map, world, props.places, styleVersion]);
+  useEffect(() => {
+    if (!map || !world) return;
+    const name = (props.country || '').toLowerCase();
+    const match = ['==', ['downcase', ['to-string', ['get', 'name']]], name];
+    if (!map.getSource('focus-world')) {
+      map.addSource('focus-world', { type: 'geojson', data: world });
+      map.addLayer({ id: 'focus-veil', type: 'fill', source: 'focus-world', filter: ['!', match] as never, paint: { 'fill-color': mapColor('--map-veil'), 'fill-opacity': 0, 'fill-opacity-transition': { duration: 600, delay: 0 } } });
+      map.addLayer({ id: 'focus-outline', type: 'line', source: 'focus-world', filter: match as never, paint: { 'line-color': mapColor('--map-country-border'), 'line-width': 2.4, 'line-opacity': 0, 'line-opacity-transition': { duration: 600, delay: 150 } } });
+    } else { map.setFilter('focus-veil', ['!', match] as never); map.setFilter('focus-outline', match as never); }
+    map.setPaintProperty('focus-veil', 'fill-opacity', name ? (latest.current.nightTheme ? 0.28 : 0.34) : 0);
+    map.setPaintProperty('focus-outline', 'line-opacity', name ? 0.9 : 0);
+  }, [map, world, props.country, styleVersion]);
   // Swap between the day basemap and the night theme.
   const firstTheme = useRef(true);
   useEffect(() => {
@@ -226,8 +242,13 @@ export default function JourneyMap(props: Props) {
     if (!map) return;
     const instance = map;
     const markers: Marker[] = []; const roots: Root[] = [];
+    const levelKey = `${props.country}|${props.region}|${props.places.length}`;
+    const entering = levelKey !== lastLevel.current; lastLevel.current = levelKey;
+    let order = 0;
     function add(coordinates: [number, number], content: React.ReactNode, className: string) {
       const element = document.createElement('div'); element.className = className;
+      // Stagger only the first few, with gaps that shrink, so the group arrives as one wave.
+      if (entering && className !== 'draft-marker') { element.classList.add('is-entering'); element.style.setProperty('--enter-delay', `${[0, 60, 110, 150, 180, 200][Math.min(order, 5)]! + 220}ms`); order++; }
       const root = createRoot(element); root.render(content); roots.push(root);
       markers.push(new Marker({ element, anchor: 'bottom', opacityWhenCovered: 0 }).setLngLat([coordinates[1], coordinates[0]]).addTo(instance));
     }
