@@ -47,6 +47,58 @@ function offlineStyle(night = false): StyleSpecification {
     ],
   };
 }
+// Globe looks for kru to compare: ?look=pastel | night | satellite (remembered on this device).
+// Imagery is NASA GIBS (public domain, no key); it only goes to zoom 8, so streets get soft.
+export type GlobeLook = 'atlas' | 'pastel' | 'night' | 'satellite';
+export function currentLook(): GlobeLook {
+  const looks: GlobeLook[] = ['atlas', 'pastel', 'night', 'satellite'];
+  try {
+    const asked = new URLSearchParams(window.location.search).get('look') as GlobeLook | null;
+    if (asked && looks.includes(asked)) { localStorage.setItem('wanderme.look', asked); return asked; }
+    const saved = localStorage.getItem('wanderme.look') as GlobeLook | null;
+    return saved && looks.includes(saved) ? saved : 'atlas';
+  } catch { return 'atlas'; }
+}
+const GIBS = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best';
+function imageryStyle(layer: string, date: string, format: 'jpeg' | 'png', ocean: string, border: string): StyleSpecification {
+  return {
+    version: 8,
+    sources: {
+      imagery: { type: 'raster', tiles: [`${GIBS}/${layer}/default/${date}/GoogleMapsCompatible_Level8/{z}/{y}/{x}.${format}`], tileSize: 256, maxzoom: 8, attribution: 'Imagery: NASA GIBS' },
+      land: { type: 'geojson', data: new URL(WORLD_URL, window.location.href).href },
+    },
+    layers: [
+      { id: 'ocean', type: 'background', paint: { 'background-color': ocean } },
+      { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-fade-duration': 200 } },
+      { id: 'land-border', type: 'line', source: 'land', paint: { 'line-color': border, 'line-width': 0.6, 'line-opacity': 0.5 } },
+    ],
+  };
+}
+function pastelStyle(): StyleSpecification {
+  return {
+    version: 8,
+    sources: { land: { type: 'geojson', data: new URL(WORLD_URL, window.location.href).href } },
+    layers: [
+      { id: 'ocean', type: 'background', paint: { 'background-color': '#bfe0ea' } },
+      { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': '#fbf3e4' } },
+      { id: 'land-border', type: 'line', source: 'land', paint: { 'line-color': '#ffffff', 'line-width': 1.1 } },
+    ],
+  };
+}
+function lookStyle(look: GlobeLook, night: boolean): StyleSpecification | string {
+  if (night) return offlineStyle(true);
+  if (look === 'satellite') return imageryStyle('BlueMarble_ShadedRelief_Bathymetry', '2004-08-01', 'jpeg', '#0b2545', '#ffffff');
+  if (look === 'night') return imageryStyle('VIIRS_CityLights_2012', '2012-01-01', 'jpeg', '#050914', '#6f7fa8');
+  if (look === 'pastel') return pastelStyle();
+  return OFFLINE_BASEMAP ? offlineStyle() : TILE_STYLE_URL;
+}
+const LOOK = typeof window === 'undefined' ? 'atlas' : currentLook();
+const lookSky: Record<GlobeLook, Record<string, string | number> | null> = {
+  atlas: null,
+  pastel: { 'sky-color': '#f7efe6', 'horizon-color': '#e9f4f7', 'fog-color': '#e9f4f7', 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.8, 'atmosphere-blend': 0.9 },
+  night: { 'sky-color': '#03050c', 'horizon-color': '#1b2a5c', 'fog-color': '#0b1430', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.4, 'fog-ground-blend': 0.6, 'atmosphere-blend': 0.9 },
+  satellite: { 'sky-color': '#000814', 'horizon-color': '#5fa8e8', 'fog-color': '#1d3f6e', 'sky-horizon-blend': 0.45, 'horizon-fog-blend': 0.5, 'fog-ground-blend': 0.7, 'atmosphere-blend': 0.95 },
+};
 // Soft watercolour palette: each country gets one by name so neighbours rarely match and the
 // globe reads as a colourful atlas at world zoom, fading out once you zoom in to streets.
 const TINTS = ['#f6b8a4', '#f9d48b', '#b9dfa0', '#9fd6d2', '#a9c5f0', '#c8b3ec', '#f2b0cf', '#e7c9a0'];
@@ -79,7 +131,7 @@ export default function JourneyMap(props: Props) {
     const mobile = window.innerWidth < 768;
     let instance: Map;
     try {
-      instance = new Map({ container: container.current, style: latest.current.nightTheme ? offlineStyle(true) : OFFLINE_BASEMAP ? offlineStyle() : TILE_STYLE_URL,
+      instance = new Map({ container: container.current, style: lookStyle(LOOK, !!latest.current.nightTheme),
       center: [85, 20], zoom: mobile ? 1.05 : 1.6, minZoom: mobile ? 0.95 : 1.5, maxZoom: 19, renderWorldCopies: false,
       canvasContextAttributes: { antialias: true }, attributionControl: { compact: true } });
     } catch {
@@ -90,7 +142,8 @@ export default function JourneyMap(props: Props) {
     instance.on('style.load', () => {
       instance.setProjection({ type: 'globe' });
       const night = latest.current.nightTheme ? '-night' : '';
-      instance.setSky({ 'sky-color': mapColor(`--globe-sky${night}`), 'horizon-color': mapColor(`--map-ocean${night}`), 'fog-color': mapColor(`--map-ocean${night}`), 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.5, 'fog-ground-blend': 0.7, 'atmosphere-blend': 0.8 });
+      const sky = !latest.current.nightTheme && lookSky[LOOK];
+      if (sky) instance.setSky(sky as never); else instance.setSky({ 'sky-color': mapColor(`--globe-sky${night}`), 'horizon-color': mapColor(`--map-ocean${night}`), 'fog-color': mapColor(`--map-ocean${night}`), 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.5, 'fog-ground-blend': 0.7, 'atmosphere-blend': 0.8 });
       instance.once('render', () => { if (container.current) container.current.dataset['globeReady'] = 'true'; });
       setMap(instance); setStyleVersion(v => v + 1); latest.current.onReady(instance);
     });
@@ -136,7 +189,7 @@ export default function JourneyMap(props: Props) {
     const before = ['seasons-fill', 'night-fill', 'visited-fill'].find(id => map.getLayer(id));
     map.addLayer({ id: 'world-tint', type: 'fill', source: 'world-tint', paint: {
       'fill-color': ['match', ['get', 'tint'], ...TINTS.flatMap((c, i) => [i, c]), TINTS[0]!] as never,
-      'fill-opacity': ['interpolate', ['linear'], ['zoom'], 2, latest.current.nightTheme ? 0.3 : 0.5, 5, 0.12, 7, 0] as never } }, before);
+      'fill-opacity': ['interpolate', ['linear'], ['zoom'], 2, LOOK === 'satellite' || LOOK === 'night' ? 0 : LOOK === 'pastel' ? 0.32 : latest.current.nightTheme ? 0.3 : 0.5, 5, LOOK === 'pastel' ? 0.08 : 0.12, 7, 0] as never } }, before);
   }, [map, world, styleVersion]);
   // Animated dotted trail joining places in the order they were visited.
   useEffect(() => {
@@ -195,10 +248,10 @@ export default function JourneyMap(props: Props) {
     const match = ['==', ['downcase', ['to-string', ['get', 'name']]], name];
     if (!map.getSource('focus-world')) {
       map.addSource('focus-world', { type: 'geojson', data: world });
-      map.addLayer({ id: 'focus-veil', type: 'fill', source: 'focus-world', filter: ['!', match] as never, paint: { 'fill-color': mapColor('--map-veil'), 'fill-opacity': 0, 'fill-opacity-transition': { duration: 600, delay: 0 } } });
+      map.addLayer({ id: 'focus-veil', type: 'fill', source: 'focus-world', filter: ['!', match] as never, paint: { 'fill-color': LOOK === 'night' || LOOK === 'satellite' ? '#020611' : mapColor('--map-veil'), 'fill-opacity': 0, 'fill-opacity-transition': { duration: 600, delay: 0 } } });
       map.addLayer({ id: 'focus-outline', type: 'line', source: 'focus-world', filter: match as never, paint: { 'line-color': mapColor('--map-country-border'), 'line-width': 2.4, 'line-opacity': 0, 'line-opacity-transition': { duration: 600, delay: 150 } } });
     } else { map.setFilter('focus-veil', ['!', match] as never); map.setFilter('focus-outline', match as never); }
-    map.setPaintProperty('focus-veil', 'fill-opacity', name ? (latest.current.nightTheme ? 0.16 : 0.2) : 0);
+    map.setPaintProperty('focus-veil', 'fill-opacity', name ? (LOOK === 'night' || LOOK === 'satellite' ? 0.38 : latest.current.nightTheme ? 0.16 : 0.2) : 0);
     map.setPaintProperty('focus-outline', 'line-opacity', name ? 0.9 : 0);
   }, [map, world, props.country, styleVersion]);
   // Swap between the day basemap and the night theme.
@@ -206,7 +259,7 @@ export default function JourneyMap(props: Props) {
   useEffect(() => {
     if (!map) return;
     if (firstTheme.current) { firstTheme.current = false; return; }
-    map.setStyle(props.nightTheme ? offlineStyle(true) : fallback.current ? offlineStyle() : TILE_STYLE_URL);
+    map.setStyle(props.nightTheme ? offlineStyle(true) : fallback.current ? offlineStyle() : lookStyle(LOOK, false));
   }, [map, props.nightTheme]);
   // Seasons: tint each country by its approximate season in the chosen month.
   useEffect(() => {
@@ -290,5 +343,5 @@ export default function JourneyMap(props: Props) {
     };
     frame = requestAnimationFrame(tick); return () => cancelAnimationFrame(frame);
   }, [map, props.active, props.looks]);
-  return <><div ref={container} className={`journey-map globe-map ${props.dropMode ? 'drop-mode' : ''}`} aria-label="Interactive travel globe" />{error && <div className="map-error" role="alert">{error}</div>}</>;
+  return <><div ref={container} className={`journey-map globe-map look-${LOOK} ${props.dropMode ? 'drop-mode' : ''}`} aria-label="Interactive travel globe" />{error && <div className="map-error" role="alert">{error}</div>}</>;
 }

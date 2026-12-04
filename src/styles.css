@@ -1086,3 +1086,12 @@ body:has(.wander-app) { overscroll-behavior: none; }
   .globe-badge small { font-size: 10px; margin-top: 1px; }
 }
 @keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } }
+
+/* Globe looks (?look=pastel | night | satellite) */
+.journey-map.look-pastel { background: radial-gradient(ellipse at 50% 45%, #fdf8f0 0%, #f3e6d8 60%, #ecdccb 100%); }
+.journey-map.look-night, .journey-map.look-satellite { background: radial-gradient(ellipse at 50% 40%, #0d1630, #03060f 70%); }
+.journey-map.look-night::before, .journey-map.look-satellite::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background-image: radial-gradient(1px 1px at 12% 18%, #fff, transparent), radial-gradient(1px 1px at 78% 12%, #fff, transparent), radial-gradient(1.5px 1.5px at 32% 72%, #fff, transparent), radial-gradient(1px 1px at 88% 64%, #fff, transparent), radial-gradient(1px 1px at 55% 8%, #fff, transparent), radial-gradient(1.5px 1.5px at 6% 52%, #fff, transparent), radial-gradient(1px 1px at 66% 88%, #fff, transparent), radial-gradient(1px 1px at 22% 92%, #fff, transparent), radial-gradient(1px 1px at 94% 34%, #fff, transparent);
+  background-size: 380px 380px; opacity: 0.8; }
+.journey-map.look-night .maplibregl-canvas-container, .journey-map.look-satellite .maplibregl-canvas-container { position: relative; z-index: 1; }
+.journey-map.look-night .globe-badge-dot { background: #ffc46b; box-shadow: 0 0 0 4px rgb(255 196 107 / 0.25), 0 0 14px #ffc46b; }
