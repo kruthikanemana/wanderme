@@ -95,12 +95,14 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
     const changed = previousRegion.current !== region;
     previousRegion.current = region;
     const selection = pendingSelection.current;
+    // Drop a pending selection whose place was deleted since, so it can't come back as a ghost card.
+    const stillThere = selection && allPlaces.some(place => place.id === selection.place.id) ? selection : null;
     if (changed) {
-      setCategory(''); setActive(selection?.place ?? null); setDrawerOpen(selection?.showDrawer ?? false); setDraft(null); setDropMode(false);
+      setCategory(''); setActive(stillThere?.place ?? null); setDrawerOpen(stillThere?.showDrawer ?? false); setDraft(null); setDropMode(false);
       pendingSelection.current = null;
     }
-    if (selection && regionOf(selection.place) === region) {
-      setFocus({ coordinates: selection.place.coordinates, zoom: 14, token: ++token.current });
+    if (stillThere && regionOf(stillThere.place) === region) {
+      setFocus({ coordinates: stillThere.place.coordinates, zoom: 14, token: ++token.current });
       return;
     }
     if (!region) { if (changed && !country) setFocus(null); return; }
@@ -133,7 +135,7 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
       else void fromGazetteer();
     }).catch(() => { if (!controller.signal.aborted) void fromGazetteer(); });
     return () => controller.abort();
-  }, [region, regionalPlaces, country, activeBook?.startingDestination]);
+  }, [region, regionalPlaces, allPlaces, country, activeBook?.startingDestination]);
   const focusPlace = useCallback((place: Memory, showDrawer: boolean) => {
     pendingSelection.current = { place, showDrawer };
     setActive(place); setFocus({ coordinates: place.coordinates, zoom: memories.some(m => m.id === place.id) ? 10 : 16, token: ++token.current });
@@ -199,6 +201,7 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
   const canEdit = creator && sharedPlaces === null && !!activeBook;
   function saveEdit(place: Memory): string | null {
     if (!canEdit) return 'Only your own books can be edited.';
+    if (!allPlaces.some(saved => saved.id === place.id)) return 'This place was deleted, so there’s nothing to save. Log it again to bring it back.';
     try { library.update(books => updateBookPlace(books, bookId, place)); }
     catch (error) { return error instanceof Error ? error.message : 'Couldn’t save your changes.'; }
     setEditing(null); setSavedNotice(`${place.place} updated`); setActive(place); setDrawerOpen(true);
@@ -209,6 +212,7 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
     if (!canEdit || !editing) return 'Only your own books can be edited.';
     try { library.update(books => removeBookPlace(books, bookId, editing.id)); }
     catch (error) { return error instanceof Error ? error.message : 'Couldn’t delete this memory.'; }
+    pendingSelection.current = null;
     setSavedNotice(`${editing.place} deleted`); setEditing(null); setActive(null); setDrawerOpen(false);
     return null;
   }
@@ -303,6 +307,6 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
         <Button variant="journal" type="submit">Save travelers</Button>
       </form></DialogContent></Dialog>
     <TryFirst open={onboarding} onOpenChange={setOnboarding} onComplete={completeOnboarding} defaults={{ ...(crewLooks[0] ? { looks: [crewLooks[0]] } : {}), ...(activeBook?.travelers.length ? { travelers: [activeBook.travelers[0]!] } : {}) }} />
-    <MemoryPanel memory={drawerOpen ? active : null} places={orderedPlaces} onClose={() => setDrawerOpen(false)} onNext={() => { if (active && orderedPlaces.length) selectMemory(nextMemory(active.id, orderedPlaces)); }} onEdit={canEdit ? memory => { setEditing(memory); setDrawerOpen(false); setDraft(null); setListOpen(false); } : undefined} />
+    <MemoryPanel memory={drawerOpen ? active : null} places={orderedPlaces} onClose={() => { pendingSelection.current = null; setDrawerOpen(false); setActive(null); }} onNext={() => { if (active && orderedPlaces.length) selectMemory(nextMemory(active.id, orderedPlaces)); }} onEdit={canEdit ? memory => { setEditing(memory); setDrawerOpen(false); setDraft(null); setListOpen(false); } : undefined} />
   </main>;
 }
