@@ -262,7 +262,7 @@ export default function JourneyMap(props: Props) {
         const clash = placed.some(other => Math.abs(other.x - point.x) < 150 && Math.abs(other.y - point.y) < 70);
         placed.push({ x: point.x, y: point.y }); return clash ? 'top' : 'bottom';
       })()));
-    } else props.places.forEach(place => add(place.coordinates, <Button variant="ghost" className="globe-pin-button" aria-label={`Open ${place.place}`} title={place.place} onClick={() => latest.current.onMemory(place)}><span className={`category-pin category-${place.category.toLowerCase().replace(' ', '-')}`}><CategoryIcon category={place.category} /></span></Button>, `memory-marker ${props.active?.id === place.id ? 'is-active' : ''}`));
+    } else props.places.forEach(place => add(place.coordinates, <Button variant="ghost" className="globe-pin-button" aria-label={`Open ${place.place}`} title={place.place} onClick={() => latest.current.onMemory(place)}><span className={`category-pin category-${place.category.toLowerCase().replace(' ', '-')}`}><CategoryIcon category={place.category} /></span>{props.places.length <= 12 && <span className="pin-label">{place.place}</span>}</Button>, `memory-marker ${props.active?.id === place.id ? 'is-active' : ''}`));
     if (props.draft) add(props.draft.coordinates, <span className="category-pin draft-pin"><CategoryIcon category={props.draft.category} /></span>, 'draft-marker');
     return () => { markers.forEach(marker => marker.remove()); roots.forEach(root => root.unmount()); };
   }, [map, props.places, props.country, props.region, props.active, props.draft, props.dropMode]);
