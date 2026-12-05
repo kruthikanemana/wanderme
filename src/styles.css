@@ -1066,3 +1066,10 @@ button:not(:disabled):active, [role="button"]:active, a.inline-flex:active { tra
   .empty-book-prompt b { font-size: 17px; }
 }
 @media (max-width: 767px) { .empty-book-prompt div > button.empty-book-here { padding-inline: 6px; } .empty-book-prompt div > button svg { width: 15px; height: 15px; } }
+/* Phone: the first-pin nudge docks at the bottom like the first-memory tip, so it never sits on
+   the pin just saved (the map centres on it), and the globe buttons lift above either card. */
+@media (max-width: 767px) {
+  .crew-nudge { bottom: 16px; width: calc(100% - 32px); justify-content: space-between; }
+  .wander-app:has(.crew-nudge) .log-here-button, .wander-app:has(.crew-nudge) .globe-category-filter { display: none; }
+  .wander-app:has(.empty-book-prompt) .map-controls, .wander-app:has(.crew-nudge) .map-controls { bottom: var(--tip-clear, 150px); }
+}

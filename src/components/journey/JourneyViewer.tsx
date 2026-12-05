@@ -194,6 +194,8 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
 
   // The avatar builder waits until after the first pin, so a new user gets value before setup.
   const [crewNudge, setCrewNudge] = useState(false);
+  // The nudge is a passing hint: it goes after a few seconds or with the next pin.
+  useEffect(() => { if (!crewNudge) return; const timer = window.setTimeout(() => setCrewNudge(false), 9000); return () => window.clearTimeout(timer); }, [crewNudge]);
   // The first-memory tip gets out of the way as soon as you start searching, and can be closed.
   const [emptyHidden, setEmptyHidden] = useState(false);
   useEffect(() => {
@@ -226,7 +228,7 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
       if (creator) {
         const first = !activeBook?.places.length && !(activeBook?.looks ?? []).some(Boolean);
         library.update(books => addBookPlace(books, bookId, place));
-        if (first) setCrewNudge(true);
+        setCrewNudge(first);
       }
       else {
         const created = makeBook(book || 'My little world', [place]);
