@@ -6,7 +6,7 @@ import { destinationFromPlace, type Destination } from '@/data/destinations';
 import { parseTravelers, type BookDetails, type BookKind } from '@/data/books';
 import { PlaceSearch } from './PlaceSearch';
 import { TravelerGroup } from './Traveler';
-import { FaceCropper } from './FaceCropper';
+import { FaceCropper, type FaceCircle } from './FaceCropper';
 import { loadImage } from '@/lib/avatar';
 import { starterLook, facialHairLabels, facialHairs, hairColors, hairStyleLabels, hairStyles, lookFromPixels, skinTones, type Look } from '@/data/looks';
 export { CrewEditor };
@@ -68,7 +68,7 @@ export function TryFirst({ open, onOpenChange, onComplete, defaultKind = 'visite
   </Dialog>;
 }
 
-// Names in, one drawn look per name out. A photo only pre-fills skin tone and hair colour;
+// Names in, one drawn look per name out. A photo pre-fills skin, hair colour, hair style and facial hair;
 // it is never stored or drawn. One group photo stays open so each person can be matched in turn.
 const skinToneNames = ['very light', 'light', 'light medium', 'medium', 'medium tan', 'tan', 'deep', 'very deep'];
 const hairColorNames = ['black', 'dark brown', 'brown', 'light brown', 'golden', 'blonde', 'grey', 'white', 'red', 'blue'];
@@ -77,6 +77,9 @@ function CrewEditor({ names, looks, onChange, onError }: { names: string[]; look
   const [cropping, setCropping] = useState<number | null>(null);
   const [editing, setEditing] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [faces, setFaces] = useState<FaceCircle[]>([]);
+  const [reading, setReading] = useState<number | null>(null);
+  const [readNote, setReadNote] = useState('');
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.src); }, [photo]);
   useEffect(() => { if (editing >= names.length) setEditing(0); }, [names.length, editing]);
   const look = looks[editing] ?? starterLook(editing);
@@ -84,20 +87,32 @@ function CrewEditor({ names, looks, onChange, onError }: { names: string[]; look
   function patch(change: Partial<Look>) { setLook(editing, { ...look, ...change }); }
   async function pickPhoto(file: File | undefined) {
     if (!file) return; setBusy(true);
-    try { const { image } = await loadImage(file); setPhoto(image); setCropping(editing); onError(''); }
+    try {
+      void import('@/lib/face-analysis').then(({ warmFaceModels }) => warmFaceModels());
+      const { image } = await loadImage(file); setFaces([]); setPhoto(image); setCropping(editing); onError('');
+      // Find the faces in the background so the circle can jump to each person (left to right).
+      void import('@/lib/face-analysis').then(({ findFaces }) => findFaces(image, image.naturalWidth, image.naturalHeight)).then(found => setFaces(found.sort((a, b) => a.cx - b.cx))).catch(() => {});
+    }
     catch (e) { onError(e instanceof Error ? e.message : 'That photo couldn’t be used.'); }
     finally { setBusy(false); }
   }
   const group = names.length > 1;
   const who = names[editing] || 'You';
-  return <div className="avatar-field"><span className="log-label">{group ? 'Your Crew' : 'Your Traveler'} <span>a drawn character; photos are only used to match colours</span></span>
+  return <div className="avatar-field"><span className="log-label">{group ? 'Your Crew' : 'Your Traveler'} <span>a drawn character; a photo is read on this device and never saved</span></span>
     <div className="crew-preview"><TravelerGroup looks={names.map((_, i) => looks[i] ?? null)} /></div>
     {group && <div className="crew-tabs" role="tablist" aria-label="Choose a traveler to style">{names.map((person, i) => <button type="button" role="tab" aria-selected={editing === i} key={`${person}-${i}`} className={editing === i ? 'selected' : ''} onClick={() => { setEditing(i); setCropping(null); }}><TravelerGroup looks={[looks[i] ?? starterLook(i)]} /><small>{person}</small></button>)}</div>}
-    {cropping !== null && photo ? <FaceCropper image={photo} name={names[cropping] ?? ''} onCancel={() => setCropping(null)} onDone={(pixels, size) => {
-      const matched = lookFromPixels(pixels, size, looks[cropping] ?? starterLook(cropping)); setLook(cropping, matched);
-      setEditing(cropping); setCropping(null);
+    {cropping !== null && photo ? <FaceCropper image={photo} name={names[cropping] ?? ''} initial={faces[cropping] ?? faces[0]} onCancel={() => setCropping(null)} onDone={(pixels, size, circle) => {
+      const index = cropping; const start = lookFromPixels(pixels, size, looks[index] ?? starterLook(index));
+      // Colours land at once; hair style and facial hair follow when the on-device models answer.
+      const nextLooks = names.map((_, i) => i === index ? start : looks[i] ?? null); onChange(nextLooks);
+      setEditing(index); setCropping(null); setReading(index); setReadNote('');
+      void import('@/lib/face-analysis').then(({ readLookFromPhoto }) => readLookFromPhoto(photo, circle.cx, circle.cy, circle.r, start)).then(result => {
+        if (result.found) { onChange(nextLooks.map((look, i) => i === index ? result.look : look)); setReadNote(`Matched ${names[index] || 'you'}: ${hairStyleLabels[result.look.hairStyle].toLowerCase()} hair${result.look.facialHair !== 'none' ? `, ${facialHairLabels[result.look.facialHair].toLowerCase()}` : ''}. Change anything below.`); }
+        else setReadNote('Couldn’t see a face clearly, so only colours were matched.');
+      }).catch(() => setReadNote('Only colours were matched (the face reader didn’t load).')).finally(() => setReading(null));
     }} />
     : <div className="look-builder" aria-label={`Style ${who}`}>
+      {(reading !== null || readNote) && <p className="face-read-note" role="status">{reading !== null ? `Reading ${names[reading] || 'your'} hair and face…` : readNote}</p>}
       <div className="look-photo">
         <label className="avatar-upload" htmlFor="traveler-photo"><Camera />{busy ? 'Opening…' : photo ? `Match ${who} from a photo` : group ? 'Match faces from a group photo' : 'Match my look from a photo'}</label>
         <input id="traveler-photo" className="sr-only" type="file" accept="image/*" disabled={busy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void pickPhoto(file); }} />
