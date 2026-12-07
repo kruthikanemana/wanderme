@@ -13,7 +13,8 @@ const nextWord: Record<Level, string> = { country: 'a state or city', region: 'a
 
 // Logging search that drills down the way people remember trips: country, then state, then
 // city, then the exact spot. Each level can be pinned on its own or narrowed further.
-export function PlaceSearch({ onSelect, onScope, destinationsOnly = false }: { onSelect: (place: PlaceDraft) => void; onScope?: (place: PlaceDraft) => void; destinationsOnly?: boolean }) {
+// near: where the map is looking, so typing 'cafe' finds cafes there first, like a map app does.
+export function PlaceSearch({ onSelect, onScope, destinationsOnly = false, near }: { onSelect: (place: PlaceDraft) => void; onScope?: (place: PlaceDraft) => void; destinationsOnly?: boolean; near?: () => { lat: number; lng: number; zoom: number } | null }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PlaceDraft[]>([]);
   const [open, setOpen] = useState(false);
@@ -50,12 +51,14 @@ export function PlaceSearch({ onSelect, onScope, destinationsOnly = false }: { o
       if (drill && scope.country && !q) void loadGazetteer().then(index => { if (!controller.signal.aborted) setResults(suggestGazetteer(index, scope)); }).catch(() => {});
       return () => controller.abort();
     }
-    const key = `${scopeKey}|${q.toLowerCase()}`;
+    const view = !last && near ? near() : null;
+    const bias = view && view.zoom >= 4 ? view : null;
+    const key = `${scopeKey}|${q.toLowerCase()}|${bias ? `${bias.lat.toFixed(1)},${bias.lng.toFixed(1)},${Math.round(bias.zoom)}` : ''}`;
     const existing = cache.current.get(key);
     if (existing) { setResults(existing); setLoading(false); return; }
     setLoading(true);
     const timer = setTimeout(async () => {
-      const limit = destinationsOnly ? 12 : 8;
+      const limit = destinationsOnly ? 12 : 10;
       const searchOffline = async () => {
         const places = searchGazetteer(await loadGazetteer(), q, limit, drill ? scope : {});
         cache.current.set(key, places); setResults(places); setOffline(true);
@@ -67,6 +70,12 @@ export function PlaceSearch({ onSelect, onScope, destinationsOnly = false }: { o
         url.searchParams.set('q', [q, scope.city, scope.state, scope.country].filter(Boolean).join(', '));
         url.searchParams.set('limit', '15'); url.searchParams.set('lang', 'en');
         if (last) { url.searchParams.set('lat', String(last.coordinates[0])); url.searchParams.set('lon', String(last.coordinates[1])); }
+        else if (bias) {
+          // Zoomed in on a city: strongly prefer places near the middle of the map. Zoomed out: a gentle nudge.
+          url.searchParams.set('lat', bias.lat.toFixed(4)); url.searchParams.set('lon', bias.lng.toFixed(4));
+          url.searchParams.set('zoom', String(Math.min(16, Math.round(bias.zoom))));
+          url.searchParams.set('location_bias_scale', bias.zoom >= 10 ? '0.1' : '0.4');
+        }
         const response = await fetch(url, { signal: controller.signal });
         if (!response.ok) throw new Error('Search unavailable');
         const places = photonResults(await response.json())
