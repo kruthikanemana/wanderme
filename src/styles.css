@@ -1218,3 +1218,76 @@ body:has(.wander-app) { overscroll-behavior: none; }
 /* Night chrome: soft dark glass so the panels don't glare against the stars. */
 .night-theme .globe-layers > button, .night-theme .map-controls .journal-icon-button, .night-theme .zoom-group .journal-icon-button { background: rgb(18 24 46 / 0.72); color: oklch(0.94 0.01 85); border-color: rgb(255 255 255 / 0.14); backdrop-filter: blur(8px); }
 .night-theme .globe-layers > button[aria-pressed="true"] { color: #ffd27a; border-color: #ffd27a; background: rgb(255 210 122 / 0.12); }
+
+/* Landing (kru, 2026-12-07): one light/dark theme shared with the globe, a living sky behind
+   everything, a plane drawing a route across the hero, and a postcard from your own trips. */
+.welcome-page { position: relative; isolation: isolate; background: transparent; }
+.welcome-page > .globe-sky { position: fixed; z-index: -1; }
+.welcome-page .welcome-hero, .welcome-page .welcome-hero:has(.landing-globe), .welcome-page .welcome-hero:has(.mood-dawn), .welcome-page .welcome-hero:has(.mood-dusk), .welcome-page .welcome-hero:has(.mood-night) { background: transparent; }
+.welcome-page .welcome-nav { border-bottom-color: transparent; }
+.theme-toggle { margin-left: auto; border-radius: 999px; width: 40px; height: 40px; }
+.welcome-nav .theme-toggle + button { margin-left: 0; }
+/* Day keeps the journal's own colours, even when the visitor's clock says night. */
+.theme-day .welcome-hero:has(.mood-night) .personal-hero-copy, .theme-day .welcome-hero:has(.mood-night) .personal-hero-copy h1, .theme-day .welcome-hero:has(.mood-night) .personal-stats dd { color: var(--foreground); }
+.theme-day .welcome-hero:has(.mood-night) .personal-hero-copy h2, .theme-day .welcome-hero:has(.mood-night) .personal-hero-copy .welcome-subtitle, .theme-day .welcome-hero:has(.mood-night) .personal-stats small, .theme-day .welcome-hero:has(.mood-night) .personal-countries { color: var(--muted-foreground); }
+.theme-day .welcome-hero:has(.mood-night) .personal-stats dt { color: var(--primary); }
+.theme-night {
+  --background: oklch(0.16 0.04 265); --foreground: oklch(0.95 0.012 85); --card: oklch(0.22 0.045 265 / 0.86); --card-foreground: oklch(0.95 0.012 85);
+  --surface: oklch(0.22 0.045 265 / 0.82); --muted-foreground: oklch(0.78 0.03 260); --accent: oklch(0.3 0.05 265); --border: oklch(1 0 0 / 0.12);
+  --primary: oklch(0.74 0.14 45); color: var(--foreground);
+}
+.theme-night .welcome-hero h1, .theme-night .welcome-hero h2, .theme-night .personal-hero-copy, .theme-night .personal-stats dd, .theme-night .brand-word, .theme-night .brand svg { color: var(--foreground); }
+.theme-night .name-card, .theme-night .personal-card, .theme-night .welcome-postcard, .theme-night .book-card { backdrop-filter: blur(10px); }
+.theme-night input { background: oklch(0.18 0.04 265 / 0.9); color: var(--foreground); border-color: var(--border); }
+.theme-night .welcome-postcards, .theme-night .welcome-footer, .theme-night .book-library { color: var(--foreground); }
+
+.flight-path { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; overflow: visible; }
+.flight-path path { fill: none; stroke: var(--primary); stroke-width: 2; stroke-dasharray: 2 10; stroke-linecap: round; opacity: 0.45; vector-effect: non-scaling-stroke; }
+.flight-plane path { fill: var(--primary); stroke: none; opacity: 0.9; animation: none !important; }
+
+.trip-scene { --scene-sky-top: #8fd3f4; --scene-sky-low: #ffe9c7; --scene-sea-top: #2fa3c6; --scene-sea-low: #7fd3d8; --scene-sand: #f4dcae; --scene-sun: #ffd166;
+  --scene-trunk: #8a5a3b; --scene-leaf: #2f8f5b; --scene-ink: #4a4a5a; --scene-far: #8fa7c9; --scene-near: #6f9e6a;
+  position: absolute; z-index: 2; right: 5%; bottom: 10%; width: 220px; margin: 0; padding: 10px 10px 12px; background: #fffdf8; border-radius: 6px;
+  box-shadow: 0 18px 40px -18px rgb(60 40 20 / 0.45), 0 2px 6px rgb(0 0 0 / 0.08); rotate: 4deg; }
+.theme-night .trip-scene { --scene-sky-top: #0d1636; --scene-sky-low: #3a3f78; --scene-sea-top: #16325c; --scene-sea-low: #24527a; --scene-sand: #c9b48c; --scene-sun: #f4f1d0;
+  --scene-trunk: #4b3426; --scene-leaf: #1d4d3a; --scene-ink: #cfd6ff; --scene-far: #2b3a66; --scene-near: #1d3a35; background: #f3efe6; }
+.trip-scene-frame { position: relative; overflow: hidden; border-radius: 3px; aspect-ratio: 32 / 22; }
+.scene-art, .trip-scene-photo { display: block; width: 100%; height: 100%; object-fit: cover; }
+.trip-scene-stamp { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 999px; background: rgb(255 255 255 / 0.85); color: #3b3b3b; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; }
+.trip-scene figcaption { margin-top: 8px; font-family: var(--font-display); font-size: 14px; color: #3d3a35; text-align: center; }
+.personal-hero .trip-scene { top: 12%; bottom: auto; right: 38%; rotate: -5deg; width: 190px; }
+@media (max-width: 1100px) { .personal-hero .trip-scene { position: relative; top: auto; right: auto; width: 210px; margin: 8px auto 18px; rotate: -3deg; } }
+@media (max-width: 767px) {
+  .name-hero .trip-scene { top: 18px; right: 14px; bottom: auto; width: 124px; padding: 6px 6px 4px; rotate: 7deg; }
+  .name-hero .trip-scene figcaption, .name-hero .trip-scene-stamp { display: none; }
+  .flight-path { opacity: 0.7; }
+}
+
+@keyframes scene-sway { 0%, 100% { rotate: -2.5deg; } 50% { rotate: 2.5deg; } }
+@keyframes scene-waves { from { translate: 0 0; } to { translate: -80px 0; } }
+@keyframes scene-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+@keyframes scene-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.8; } }
+@keyframes scene-birds { from { translate: -40px 6px; } to { translate: 260px -10px; } }
+@keyframes flight { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@keyframes route-flow { to { stroke-dashoffset: -240; } }
+@keyframes hero-rise { from { opacity: 0; translate: 0 16px; } }
+@keyframes postcard-in { from { opacity: 0; translate: 0 24px; rotate: -4deg; } }
+@media (prefers-reduced-motion: no-preference) {
+  .scene-palm { animation: scene-sway 5s ease-in-out infinite; }
+  .scene-waves { animation: scene-waves 6s linear infinite; }
+  .scene-sun { animation: scene-glow 4s ease-in-out infinite; }
+  .scene-birds { animation: scene-birds 16s linear infinite; }
+  .scene-cloud { animation: scene-waves 14s linear infinite alternate; }
+  .scene-windows rect:nth-child(3n) { animation: scene-glow 2.6s ease-in-out infinite; }
+  .trip-scene { animation: scene-float 6s ease-in-out infinite; }
+  .flight-path path { animation: route-flow 12s linear infinite; }
+  .welcome-hero h1, .welcome-hero h2, .name-explainer li, .personal-stats > div, .welcome-actions { animation: hero-rise 700ms var(--ease-out) both; }
+  .welcome-hero h2, .name-explainer li:nth-child(1) { animation-delay: 120ms; }
+  .name-explainer li:nth-child(2), .personal-stats > div:nth-child(2) { animation-delay: 220ms; }
+  .name-explainer li:nth-child(3), .personal-stats > div:nth-child(3) { animation-delay: 320ms; }
+  .welcome-actions { animation-delay: 380ms; }
+  @supports (animation-timeline: view()) {
+    .welcome-postcard { animation: postcard-in linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
+  }
+  .welcome-postcard:hover { rotate: -1.5deg; translate: 0 -4px; transition: rotate 300ms var(--ease-out), translate 300ms var(--ease-out); }
+}
