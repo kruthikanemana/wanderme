@@ -1,7 +1,7 @@
 import { globeLooks, saveLook, savedLook, type GlobeLook } from '@/lib/globe-look';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ClientOnly, Link, useLocation, useNavigate, useSearch } from '@tanstack/react-router';
-import { Camera, ChevronRight, Earth, Heart, Moon, SunMedium, Satellite, Map as MapIcon, Leaf, Users, CalendarDays, List, MapPin, Minus, Plus, RotateCcw, X, Check, LocateFixed, LoaderCircle, Share2, BookOpen, Sparkles, Search } from 'lucide-react';
+import { Camera, ChevronRight, Earth, Heart, Moon, SunMedium, Satellite, Map as MapIcon, Leaf, Users, CalendarDays, List, MapPin, Minus, Plus, RotateCcw, X, Check, LocateFixed, LoaderCircle, Share2, BookOpen, Sparkles, Search, BookmarkPlus } from 'lucide-react';
 import type { Map as GlobeMap } from 'maplibre-gl';
 import { Button } from '@/components/ui/button';
 import { MemoryPanel } from '@/components/journey/MemoryPanel';
@@ -12,7 +12,8 @@ import { ShareSheet } from '@/components/journey/ShareSheet';
 import { CategoryIcon } from '@/components/journey/CategoryIcon';
 import { categories, memories, nextMemory, verdictLabels, type Memory, type Category } from '@/data/journey';
 import { placeStats, photonResults, type MapFocus, type PlaceDraft } from '@/data/places';
-import { regionOf, recommendationHash, readRecommendations, readShareMeta } from '@/data/regions';
+import { regionOf, type ShareMeta } from '@/data/regions';
+import { packShare, picksToPlan, unpackShare } from '@/lib/share-link';
 import { findGazetteerPlace, loadGazetteer, nearestGazetteer } from '@/data/gazetteer';
 import { readProfile } from '@/hooks/use-profile';
 const OFFLINE_ONLY = import.meta.env['VITE_OFFLINE_SEARCH'] === '1';
@@ -28,6 +29,9 @@ import { seasons } from '@/data/sky';
 import type { Look } from '@/data/looks';
 import { countdown, daysUntil, tripDates } from '@/data/personal';
 const lookLabels: Record<GlobeLook, string> = { map: 'Map', night: 'Night', satellite: 'Satellite' };
+// A message to show once the next book opens (navigating to another book remounts this view).
+let carriedNotice = { bookId: '', message: '', until: 0 };
+const localToday = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; };
 const JourneyMap = lazy(() => import('@/components/journey/JourneyMap'));
 function MapLoading() { return <div className="map-loading"><Traveler /><span>Unfolding the world…</span></div>; }
 export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
@@ -42,7 +46,11 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
   const region = rawRegion.trim().slice(0, 100);
   const navigate = useNavigate({ from: bookId ? '/journey/$bookId' : '/journey/' });
   const hash = useLocation({ select: location => location.hash });
-  const [sharedPlaces, setSharedPlaces] = useState<Memory[] | null>(null);
+  // A shared link keeps its places in the address after #. Reading it is async (newer links are compressed).
+  const [share, setShare] = useState<{ hash: string; places: Memory[] | null; meta: ShareMeta }>({ hash: '', places: null, meta: {} });
+  const sharePending = /(^|[#&])(z|recs)=/.test(hash) && share.hash !== hash;
+  const sharedPlaces = share.hash === hash ? share.places : null;
+  const shareMeta = share.hash === hash ? share.meta : {};
   const loaded = library.loaded;
   const storageError = library.error;
   const [active, setActive] = useState<Memory | null>(null);
@@ -52,7 +60,7 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
   const [draft, setDraft] = useState<PlaceDraft | null>(null);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [map, setMap] = useState<GlobeMap | null>(null);
-  const [savedNotice, setSavedNotice] = useState('');
+  const [savedNotice, setSavedNotice] = useState(() => carriedNotice.bookId === bookId && Date.now() < carriedNotice.until ? carriedNotice.message : '');
   const [actionError, setActionError] = useState('');
   const [locating, setLocating] = useState(false);
   const [copyUrl, setCopyUrl] = useState('');
@@ -89,12 +97,13 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
     if (legacyBook) void navigate({ to: '/journey/$bookId', params: { bookId: legacyBook.id }, search: { region, country, mode: 'creator', book: '', action }, replace: true });
   }, [bookId, mode, library.loaded, library.error, library.books, hash, navigate, region, country, action]);
   useEffect(() => {
-    try { setSharedPlaces(readRecommendations(hash, '')); setActionError(''); }
-    catch { setSharedPlaces([]); setActionError('This recommendation link couldn’t be read. Ask your friend for a new link.'); }
+    let live = true;
+    unpackShare(hash).then(result => { if (!live) return; setShare({ hash, places: result?.places ?? null, meta: result?.meta ?? {} }); if (result) setActionError(''); })
+      .catch(() => { if (!live) return; setShare({ hash, places: [], meta: {} }); setActionError('This recommendation link couldn’t be read. Ask your friend for a new link.'); });
+    return () => { live = false; };
   }, [hash]);
   // A shared link keeps its places in the URL hash, so navigation inside it must carry the hash along.
   const sharedHash = sharedPlaces !== null ? hash : '';
-  const shareMeta = useMemo(() => readShareMeta(hash), [hash]);
   useEffect(() => { if (shareMeta.view === 'picks' && sharedPlaces?.length) setListOpen(true); }, [shareMeta.view, sharedPlaces?.length]);
   useEffect(() => {
     const changed = previousRegion.current !== region;
@@ -184,11 +193,26 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   }
   const shareSource = region ? regionalPlaces : allPlaces;
-  const makeShareLink = useCallback((view: 'route' | 'picks') => {
-    const url = new URL(window.location.href); url.pathname = `${import.meta.env.BASE_URL}journey`; url.searchParams.set('region', region); url.searchParams.set('country', region ? country : ''); url.searchParams.set('mode', 'creator'); url.searchParams.delete('action'); url.searchParams.delete('book');
-    url.hash = recommendationHash(shareSource, region, { from: readProfile()?.name, book: activeBook?.name, view });
-    return url.toString();
+  const makeShareLink = useCallback(async (view: 'route' | 'picks', photos: boolean) => {
+    const url = new URL(window.location.href); url.pathname = `${import.meta.env.BASE_URL}journey`; url.search = ''; url.searchParams.set('region', region); url.searchParams.set('country', region ? country : ''); url.searchParams.set('mode', 'creator');
+    const packed = await packShare(shareSource, region, { from: readProfile()?.name, book: activeBook?.name, view }, { photos });
+    url.hash = packed.hash;
+    return { link: url.toString(), photos: packed.photos, withPhotos: packed.withPhotos };
   }, [region, country, shareSource, activeBook?.name]);
+  // The friend's next step: keep these places as the start of their own trip plan.
+  const friendName = shareMeta.from || '';
+  function saveSharedPlan() {
+    if (!sharedPlaces?.length) return;
+    if (!loaded || storageError) { setActionError(storageError || 'Your books are still loading. Try again in a moment.'); return; }
+    const base = shareMeta.book || region || (friendName ? `${friendName}’s picks` : 'Saved picks');
+    const name = (friendName && !base.includes(friendName) ? `${base} · from ${friendName}` : base).slice(0, 80);
+    try {
+      const created = makeBook(name, picksToPlan(sharedPlaces, friendName || undefined, localToday()), null, { kind: 'planning' });
+      library.update(books => [...books, created]);
+      carriedNotice = { bookId: created.id, until: Date.now() + 3000, message: `${sharedPlaces.length} ${sharedPlaces.length === 1 ? 'place' : 'places'} saved to your plans. Add your own ideas next.` };
+      void navigate({ to: '/journey/$bookId', params: { bookId: created.id }, search: { region, country, mode: 'creator', book: '', action: '' }, hash: '' });
+    } catch (error) { setActionError(error instanceof Error ? error.message : 'Couldn’t save these places.'); }
+  }
   const shareTitle = sharedPlaces !== null ? (shareMeta.from ? `${shareMeta.from}’s ${region || 'map'}` : region || 'These picks') : region ? (readProfile()?.name ? `${readProfile()?.name}’s ${region}` : region) : bookName;
   const shareSubtitle = (() => {
     const dates = inTravelOrder(shareSource).map(place => place.date);
@@ -267,17 +291,17 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
       return null;
     } catch (error) { return error instanceof Error ? error.message : 'Couldn’t create your book.'; }
   }
-  if (creator && !loaded) return <MapLoading />;
+  if ((creator && !loaded) || sharePending) return <MapLoading />;
   if (creator && (!activeBook || storageError)) return <main className="book-unavailable"><BookOpen /><h1>{storageError ? 'Your library is unavailable' : 'Book not found'}</h1><p>{storageError || 'This book may have been deleted, or saved on another device.'}</p><Button asChild variant="journal"><Link to="/" search={{ region: '' }}>My Journey Books <ChevronRight /></Link></Button></main>;
   return <main className={`wander-app place-logger globe-journal ${nightTheme ? 'night-theme' : ''} ${creator ? 'creator-mode' : 'sample-mode'} ${drawerOpen ? 'memory-open' : ''} ${draft ? 'logging-open' : ''}`}>
     <ClientOnly fallback={<MapLoading />}><Suspense fallback={<MapLoading />}><JourneyMap places={visiblePlaces} country={country} region={region} onCountry={selectCountry} onRegion={(value, targetCountry) => { void navigate({ search: previous => ({ ...previous, country: targetCountry, region: value }), hash: sharedHash }); }} looks={crewLooks} look={globeLook} daylight={daylight} seasonMonth={seasonMonth} active={active} focus={focus} draft={draft} dropMode={dropMode} onDrop={startLog} onMemory={selectMemory} onReady={onReady} onDraftCountry={onDraftCountry} /></Suspense></ClientOnly>
-    <header className="logger-header"><div className="logger-identity"><Button asChild variant="ghost" className="logger-brand brand" aria-label="Home — WanderMe"><Link to="/" search={{ region: '' }}><MapPin /><span className="brand-word">WanderMe<span className="text-primary">.</span></span></Link></Button><label className="sr-only" htmlFor="book-switcher">Switch journey book</label><select id="book-switcher" aria-label="Switch journey book" value={bookId || 'sample'} disabled={!loaded || !!storageError} onChange={event => { const id = event.target.value; if (id === 'sample') void navigate({ to: '/journey', search: { region: '', country: '', mode: 'sample', book: '', action: '' }, hash: '' }); else void navigate({ to: '/journey/$bookId', params: { bookId: id }, search: { region: '', country: '', mode: 'creator', book: '', action: '' }, hash: '' }); }}><option value="sample">{sharedPlaces !== null ? 'Shared recommendations' : 'Sample Journey'}</option>{library.books.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>{creator ? <PlaceSearch onSelect={startLog} onScope={place => setFocus({ coordinates: place.coordinates, zoom: place.zoom, token: ++token.current })} /> : <div className="globe-book-title"><BookOpen />{sharedPlaces !== null ? <span>{shareMeta.from ? `${shareMeta.from}’s ${region ? `${region} ` : ''}picks` : 'Shared recommendations'}<small>{[shareMeta.book, `${sharedPlaces.length} ${sharedPlaces.length === 1 ? 'place' : 'places'} from a friend`].filter(Boolean).join(' · ')}</small></span> : <span>Sample Journey<small>India & Thailand · Four little memories</small></span>}</div>}<div className="logger-stats" aria-label="Place statistics"><Earth size={14} /><b>{stats.countries}</b> {stats.countries === 1 ? 'Country' : 'Countries'}<span>•</span><b>{stats.places}</b> {stats.places === 1 ? 'Place' : 'Places'}</div></header>
+    <header className="logger-header"><div className="logger-identity"><Button asChild variant="ghost" className="logger-brand brand" aria-label="Home — WanderMe"><Link to="/" search={{ region: '' }}><MapPin /><span className="brand-word">WanderMe<span className="text-primary">.</span></span></Link></Button><label className="sr-only" htmlFor="book-switcher">Switch journey book</label><select id="book-switcher" aria-label="Switch journey book" value={bookId || 'sample'} disabled={!loaded || !!storageError} onChange={event => { const id = event.target.value; if (id === 'sample') void navigate({ to: '/journey', search: { region: '', country: '', mode: 'sample', book: '', action: '' }, hash: '' }); else void navigate({ to: '/journey/$bookId', params: { bookId: id }, search: { region: '', country: '', mode: 'creator', book: '', action: '' }, hash: '' }); }}><option value="sample">{sharedPlaces !== null ? 'Shared recommendations' : 'Sample Journey'}</option>{library.books.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>{creator ? <PlaceSearch onSelect={startLog} onScope={place => setFocus({ coordinates: place.coordinates, zoom: place.zoom, token: ++token.current })} /> : <div className="globe-book-title"><BookOpen />{sharedPlaces !== null ? <span>{shareMeta.from ? `${shareMeta.from}’s ${region ? `${region} ` : ''}picks` : 'Shared recommendations'}<small>{[shareMeta.book, `${sharedPlaces.length} ${sharedPlaces.length === 1 ? 'place' : 'places'} from a friend`].filter(Boolean).join(' · ')}</small></span> : <span>Sample Journey<small>India & Thailand · Four little memories</small></span>}</div>}<div className="logger-stats" aria-label="Place statistics"><Earth size={14} />{planningBook && sharedPlaces === null ? <><b>{stats.places}</b> {stats.places === 1 ? 'place' : 'places'} to see</> : <><b>{stats.countries}</b> {stats.countries === 1 ? 'Country' : 'Countries'}<span>•</span><b>{stats.places}</b> {stats.places === 1 ? 'Place' : 'Places'}</>}</div></header>
     <div className="logger-left-tools"><Button variant="journalIcon" className="my-places-toggle" aria-expanded={listOpen} aria-controls="my-places-list" onClick={() => { setListOpen(v => !v); setDrawerOpen(false); setDraft(null); }}><List />{sharedPlaces !== null ? 'Shared Places' : 'My Places'}<span className="places-count">{stats.places}</span></Button><nav className="logger-breadcrumb" aria-label="Journey breadcrumb"><Button variant="ghost" size="sm" onClick={worldView}><Earth />World</Button>{(country || region) && <><ChevronRight /><Button variant="ghost" size="sm" onClick={() => selectCountry(country || regionalPlaces[0]?.country || '')}>{country || regionalPlaces[0]?.country || 'Region'}</Button></>}{region && <><ChevronRight /><Button variant="ghost" size="sm" onClick={() => { setActive(null); setDrawerOpen(false); setCategory(''); changeRegion(region); }}>{region}</Button></>}{active && <><ChevronRight /><Button variant="ghost" size="sm" aria-current="page" onClick={() => selectMemory(active)}>{active.place}</Button></>}</nav></div>
     <div className="region-tools">{region ? <Button variant="journalIcon" className="share-region-button" onClick={() => setShareOpen(true)} disabled={!regionalPlaces.length} title={`Share ${region}`}><Share2 /><span>Share {region}</span></Button> : creator && sharedPlaces === null && <Button variant="journalIcon" className="share-region-button" onClick={() => setShareOpen(true)} disabled={!allPlaces.length} title="Share this book"><Share2 /><span>Share</span></Button>}</div>
-    {creator ? <Button variant={dropMode ? 'journal' : 'journalIcon'} className="drop-pin-toggle" aria-pressed={dropMode} onClick={() => { locateToken.current++; setLocating(false); setDropMode(v => !v); setDraft(null); setListOpen(false); setDrawerOpen(false); }}><Plus />{dropMode ? 'Cancel Pin' : 'Drop Pin'}</Button> : <Button variant="journal" className="drop-pin-toggle" onClick={() => setOnboarding(true)}><Sparkles />Create Your Own</Button>}
-    {creator && !draft && !drawerOpen && <Button variant="journal" className="log-here-button" disabled={locating} onClick={logHere}>{locating ? <LoaderCircle className="search-spinner" /> : <LocateFixed />}{locating ? 'Finding you…' : 'Log Here Now'}</Button>}
-    {listOpen && <aside id="my-places-list" className="places-sidebar" aria-label="My Places"><div className="places-sidebar-header"><div><span className="overview-eyebrow">{sharedPlaces !== null ? 'FROM A FRIEND' : planningBook ? 'TRIP PLAN' : 'YOUR LITTLE WORLD'}</span><h1>{region || (creator ? bookName : 'Sample Journey')}<span className="text-primary">.</span></h1></div><Button variant="ghost" size="icon" aria-label="Close My Places" onClick={() => setListOpen(false)}><X /></Button></div>{planningBook && sharedPlaces === null && <div className="sidebar-trip"><CalendarDays size={13} /><span>{tripDates(planningBook)}{planningBook.tripStart ? ` · ${countdown(daysUntil(planningBook.tripStart))}` : ''}</span>{planningBook.travelers.length > 0 && <span className="sidebar-crew"><Users size={13} />{planningBook.travelers.join(', ')}</span>}</div>}<div className="places-sidebar-summary">{stats.countries} {stats.countries === 1 ? 'country' : 'countries'} · {stats.places} {stats.places === 1 ? 'place' : 'places'} worth remembering</div><div className="places-sidebar-list">{groupPlaces(visiblePlaces, 'country').map(group => <details key={group.name} open className="places-country-group"><summary>{group.name}<span>{group.places.length}</span></summary>{groupPlaces(group.places, 'region').map(state => <details key={state.name} open className="places-region-group"><summary>{state.name}<span>{state.places.length}</span></summary>{state.places.map(place => <Button variant="journeyItem" key={place.id} onClick={() => focusPlace(place, false)} aria-label={`Locate ${place.place}`} className={active?.id === place.id ? 'selected' : ''}>{place.photo ? <img className="journey-thumb" src={place.photo} alt="" /> : <span className="place-thumb-empty"><CategoryIcon category={place.category} /></span>}<span className="journey-item-text">{place.place}<small>{place.category}</small>{place.verdict && <small className="place-verdict">{verdictLabels[place.verdict]}</small>}</span><ChevronRight /></Button>)}</details>)}</details>)}{!visiblePlaces.length && <p className="empty-region">No {category ? `${category} places` : 'places'}{region || country ? ` in ${region || country}` : ''} yet.</p>}</div><div className="places-sidebar-footer"><Heart size={13} /> A collection of your kind of places.{creator && sharedPlaces === null && activeBook && <Button variant="ghost" size="sm" className="sidebar-avatar" onClick={() => openCrew(activeBook)}><Users />Edit travelers</Button>}</div></aside>}
-    {draft && <LogPlaceCard key={focus?.token} draft={draft} planning={!!planningBook} onCancel={() => setDraft(null)} onSave={savePlace} />}
+    {creator ? <Button variant={dropMode ? 'journal' : 'journalIcon'} className="drop-pin-toggle" aria-pressed={dropMode} onClick={() => { locateToken.current++; setLocating(false); setDropMode(v => !v); setDraft(null); setListOpen(false); setDrawerOpen(false); }}><Plus />{dropMode ? 'Cancel Pin' : 'Drop Pin'}</Button> : sharedPlaces?.length ? <Button variant="journal" className="drop-pin-toggle save-plan-button" onClick={saveSharedPlan}><BookmarkPlus />Save to my plans</Button> : <Button variant="journal" className="drop-pin-toggle" onClick={() => setOnboarding(true)}><Sparkles />Create Your Own</Button>}
+    {creator && !planningBook && !draft && !drawerOpen && <Button variant="journal" className="log-here-button" disabled={locating} onClick={logHere}>{locating ? <LoaderCircle className="search-spinner" /> : <LocateFixed />}{locating ? 'Finding you…' : 'Log Here Now'}</Button>}
+    {listOpen && <aside id="my-places-list" className="places-sidebar" aria-label="My Places"><div className="places-sidebar-header"><div><span className="overview-eyebrow">{sharedPlaces !== null ? (friendName ? `FROM ${friendName.toUpperCase()}` : 'FROM A FRIEND') : planningBook ? 'TRIP PLAN' : 'YOUR LITTLE WORLD'}</span><h1>{region || (sharedPlaces !== null ? shareMeta.book || (friendName ? `${friendName}’s picks` : 'Shared picks') : creator ? bookName : 'Sample Journey')}<span className="text-primary">.</span></h1></div><Button variant="ghost" size="icon" aria-label="Close My Places" onClick={() => setListOpen(false)}><X /></Button></div>{planningBook && sharedPlaces === null && <div className="sidebar-trip"><CalendarDays size={13} /><span>{tripDates(planningBook)}{planningBook.tripStart ? ` · ${countdown(daysUntil(planningBook.tripStart))}` : ''}</span>{planningBook.travelers.length > 0 && <span className="sidebar-crew"><Users size={13} />{planningBook.travelers.join(', ')}</span>}</div>}<div className="places-sidebar-summary">{stats.countries} {stats.countries === 1 ? 'country' : 'countries'} · {stats.places} {stats.places === 1 ? 'place' : 'places'} worth remembering</div><div className="places-sidebar-list">{groupPlaces(visiblePlaces, 'country').map(group => <details key={group.name} open className="places-country-group"><summary>{group.name}<span>{group.places.length}</span></summary>{groupPlaces(group.places, 'region').map(state => <details key={state.name} open className="places-region-group"><summary>{state.name}<span>{state.places.length}</span></summary>{state.places.map(place => <Button variant="journeyItem" key={place.id} onClick={() => focusPlace(place, true)} aria-label={`Open ${place.place}`} className={active?.id === place.id ? 'selected' : ''}>{place.photo ? <img className="journey-thumb" src={place.photo} alt="" /> : <span className="place-thumb-empty"><CategoryIcon category={place.category} /></span>}<span className="journey-item-text">{place.place}<small>{place.category}</small>{place.verdict && <small className="place-verdict">{verdictLabels[place.verdict]}</small>}</span><ChevronRight /></Button>)}</details>)}</details>)}{!visiblePlaces.length && <p className="empty-region">No {category ? `${category} places` : 'places'}{region || country ? ` in ${region || country}` : ''} yet.</p>}</div><div className="places-sidebar-footer">{sharedPlaces !== null ? <>{sharedPlaces.length > 0 && <Button variant="journal" size="sm" className="sidebar-save-plan" onClick={saveSharedPlan}><BookmarkPlus />Save all to my plans</Button>}<Button variant="ghost" size="sm" onClick={() => setOnboarding(true)}><Sparkles />Or start my own book</Button></> : <><Heart size={13} /> {planningBook ? 'Ideas for your trip.' : 'A collection of your kind of places.'}</>}{creator && sharedPlaces === null && activeBook && <Button variant="ghost" size="sm" className="sidebar-avatar" onClick={() => openCrew(activeBook)}><Users />Edit travelers</Button>}</div></aside>}
+    {draft && <LogPlaceCard key={focus?.token} draft={draft} planning={!!planningBook} defaultDate={planningBook ? planningBook.tripStart ?? '' : activeBook?.places.at(-1)?.date ?? ''} onCancel={() => setDraft(null)} onSave={savePlace} />}
     {editing && <LogPlaceCard key={`edit-${editing.id}`} draft={{ name: editing.place, location: editing.location, country: editing.country, coordinates: editing.coordinates, category: editing.category, zoom: 16, ...(editing.region ? { region: editing.region } : {}) }} existing={editing} planning={!!planningBook} onCancel={() => { setEditing(null); setDrawerOpen(true); }} onSave={saveEdit} onDelete={deleteEditing} />}
     {dropMode && <div className="drop-mode-notice" role="status"><MapPin size={15} />Choose your spot on the map<Button variant="ghost" size="icon" aria-label="Cancel drop pin" onClick={() => setDropMode(false)}><X /></Button></div>}
     <ShareSheet open={shareOpen} onOpenChange={setShareOpen} places={shareSource} title={shareTitle} subtitle={shareSubtitle} makeLink={makeShareLink} onShared={message => setSavedNotice(message)} />
@@ -309,6 +333,6 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
         <Button variant="journal" type="submit">Save travelers</Button>
       </form></DialogContent></Dialog>
     <TryFirst open={onboarding} onOpenChange={setOnboarding} onComplete={completeOnboarding} defaults={{ ...(crewLooks[0] ? { looks: [crewLooks[0]] } : {}), ...(activeBook?.travelers.length ? { travelers: [activeBook.travelers[0]!] } : {}) }} />
-    <MemoryPanel memory={drawerOpen ? active : null} places={orderedPlaces} onClose={() => setDrawerOpen(false)} onNext={() => { if (active && orderedPlaces.length) selectMemory(nextMemory(active.id, orderedPlaces)); }} onEdit={canEdit ? memory => { setEditing(memory); setDrawerOpen(false); setDraft(null); setListOpen(false); } : undefined} />
+    <MemoryPanel memory={drawerOpen ? active : null} places={orderedPlaces} friend={sharedPlaces !== null} hideDate={!!planningBook && !planningBook.tripStart} journal={sharedPlaces !== null ? (friendName ? `From ${friendName}’s journal` : 'From a friend’s journal') : planningBook ? (active?.tag.startsWith('From ') ? active.tag : 'Trip idea') : 'From my journal'} onClose={() => setDrawerOpen(false)} onNext={() => { if (active && orderedPlaces.length) selectMemory(nextMemory(active.id, orderedPlaces)); }} onEdit={canEdit ? memory => { setEditing(memory); setDrawerOpen(false); setDraft(null); setListOpen(false); } : undefined} />
   </main>;
 }
