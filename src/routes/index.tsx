@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import { createFileRoute, Navigate, useLocation } from '@tanstack/react-router';
-import { ArrowRight, BookOpen, CalendarDays, Earth, Heart, MapPin, Plus, Share2, Sparkles, Stamp, Users } from 'lucide-react';
+import { ArrowRight, BookOpen, CalendarDays, Earth, Heart, MapPin, Moon, Plus, Share2, Sparkles, Stamp, Sun, Users } from 'lucide-react';
+import { GlobeSky } from '@/components/journey/GlobeSky';
+import { TripScene, featuredPlace, sceneFor } from '@/components/journey/TripScene';
+import { saveLook, savedLook, type GlobeLook } from '@/lib/globe-look';
 import { Button } from '@/components/ui/button';
 import { TravelerGroup } from '@/components/journey/Traveler';
 import { Traveler } from '@/components/journey/Traveler';
@@ -34,6 +37,16 @@ function Welcome() {
   const { profile, loaded: profileLoaded, save: saveName } = useProfile();
   const [nameDraft, setNameDraft] = useState('');
   const [nameError, setNameError] = useState('');
+  // One light/dark switch for the whole app: dark is the night globe, light is the sunny map.
+  const [look, setLook] = useState<GlobeLook>(() => typeof window === 'undefined' ? 'map' : savedLook());
+  const dark = look !== 'map';
+  function toggleTheme() { const next: GlobeLook = dark ? 'map' : 'night'; setLook(next); saveLook(next); }
+  // A postcard from the visitor's favourite region: their own photo, or a scene that fits it.
+  const scene = useMemo(() => {
+    const visited = library.books.filter(book => book.kind !== 'planning').flatMap(book => book.places);
+    const top = visited.length ? featuredPlace(visited, personalSummary(library.books, new Date(), '')?.topRegion ?? '') : null;
+    return { place: top, kind: sceneFor(top), own: !!top };
+  }, [library.books]);
   // The landing globe draws the visitor's own trips in travel order; with none yet, the sample route.
   const globe = useMemo<{ stops: GlobeStop[]; own: boolean }>(() => {
     const visited = library.books.filter(book => book.kind !== 'planning').flatMap(book => inTravelOrder(book.places, book.ordered));
@@ -54,10 +67,18 @@ function Welcome() {
     } catch (error) { return error instanceof Error ? error.message : 'Couldn’t create your book. Please try again.'; }
   }
   const recent = library.books.flatMap(book => book.places.map(place => ({ place, book }))).slice(-4).reverse();
-  return <main className="welcome-page">
-    <header className="welcome-nav"><div className="brand"><MapPin /><span className="brand-word">WanderMe<span className="text-primary">.</span></span></div><span className="welcome-nav-note">{me?.name ? `${me.name}’s little world` : 'Your travel journal on a globe'}</span>{!askName && <Button variant="ghost" onClick={() => openBook('sample')}>See the sample <ArrowRight /></Button>}</header>
+  const sampleScene = memories[0]!;
+  const still = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // A dotted flight route across the hero, with a little plane flying it.
+  const flight = <svg className="flight-path" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path id="flight-line" d="M-40 330 C 220 120, 520 380, 760 170 S 1120 60, 1260 120" />
+    <g className="flight-plane"><path d="M14 0 L-8 -9 L-4 0 L-8 9 Z M-2 -1 L-10 -14 L-6 -14 L4 -1 Z M-2 1 L-10 14 L-6 14 L4 1 Z" /><animateMotion dur={still ? '0.01s' : '18s'} begin="0s" fill="freeze" repeatCount={still ? '1' : 'indefinite'} keyPoints={still ? '0;0.62' : '0;1'} keyTimes="0;1" calcMode="linear" rotate="auto"><mpath href="#flight-line" /></animateMotion></g></svg>;
+  return <main className={`welcome-page ${dark ? 'theme-night' : 'theme-day'}`}>
+    <GlobeSky look={dark ? 'night' : 'map'} />
+    <header className="welcome-nav"><div className="brand"><MapPin /><span className="brand-word">WanderMe<span className="text-primary">.</span></span></div><span className="welcome-nav-note">{me?.name ? `${me.name}’s little world` : 'Your travel journal on a globe'}</span><Button variant="ghost" size="icon" className="theme-toggle" aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} title={dark ? 'Light theme' : 'Dark theme'} onClick={toggleTheme}>{dark ? <Sun /> : <Moon />}</Button>{!askName && <Button variant="ghost" onClick={() => openBook('sample')}>See the sample <ArrowRight /></Button>}</header>
     {askName ? <section className="welcome-hero name-hero">
-      <LandingGlobe stops={globe.stops} label="A globe turning to where you are, with a sample trip drawing across it" className="name-globe" />
+      {flight}
+      <TripScene place={null} kind="beach" eyebrow={`${sampleScene.location.toUpperCase()} · ${sampleScene.place.toUpperCase()}`} caption="Been to Goa? Your own beach shows up here." />
+      <LandingGlobe theme={dark ? 'dark' : 'light'} stops={globe.stops} label="A globe turning to where you are, with a sample trip drawing across it" className="name-globe" />
       <form className="name-card" onSubmit={event => { event.preventDefault(); setNameError(saveName(nameDraft) ?? ''); }}>
         <p className="welcome-eyebrow"><span /> YOUR TRAVEL JOURNAL, ON A GLOBE</p>
         <h1>Pin the places you loved<span className="text-primary">.</span> Plan the ones you haven’t seen<span className="text-primary">.</span></h1>
@@ -73,6 +94,7 @@ function Welcome() {
         <button type="button" className="name-skip" onClick={() => openBook('sample')}>Just looking? Open the sample journey</button>
       </form>
     </section> : me ? <section className="welcome-hero personal-hero">
+      {flight}
       <div className="personal-hero-copy">
         <p className="welcome-eyebrow"><span /> {library.books.length ? 'WELCOME BACK' : 'WELCOME'}</p>
         <h1>{me.name ? <>Hi, {me.name}<span className="text-primary">.</span></> : <>Your little world<span className="text-primary">.</span></>}</h1>
@@ -88,7 +110,8 @@ function Welcome() {
         </div>
       </div>
       <div className="hero-stage">
-      <LandingGlobe stops={globe.stops} focusStops={globe.own} label={globe.own ? 'A globe drawing your trips in the order you went' : 'A globe turning to where you are, with a sample trip drawing across it'} />
+      <LandingGlobe theme={dark ? 'dark' : 'light'} stops={globe.stops} focusStops={globe.own} label={globe.own ? 'A globe drawing your trips in the order you went' : 'A globe turning to where you are, with a sample trip drawing across it'} />
+      {scene.own && scene.place && <TripScene place={scene.place} kind={scene.kind} eyebrow={(scene.place.region || scene.place.location || scene.place.country).toUpperCase()} caption={scene.place.photo ? `${scene.place.place}, from your book` : `${scene.place.place} · ${scene.place.region || scene.place.location}`} />}
       <aside className="personal-card" aria-label="Your traveler">
         <span className="personal-avatar"><TravelerGroup looks={me.looks} /></span>
         {me.travelers.length > 1 && <p className="personal-crew"><Users size={13} />{me.travelers.join(', ')}</p>}
