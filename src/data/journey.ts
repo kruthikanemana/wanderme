@@ -8,11 +8,29 @@ export const categories = ['Cafe', 'Food', 'Beach', 'Stay', 'Nature', 'Hidden Ge
 export const verdicts = ['Must Visit', 'Worth It', 'Skip'] as const;
 export type Verdict = typeof verdicts[number];
 export const verdictLabels: Record<Verdict, string> = { 'Must Visit': '🔥 Must Visit', 'Worth It': '👍 Worth It', Skip: '❌ Skip' };
-export type Category = typeof categories[number];
+export type BuiltInCategory = typeof categories[number];
+// Built-in categories have their own icon; people can also add their own (e.g. "Surfing").
+export type Category = string;
+export const CUSTOM_CATEGORY_MAX = 24;
+export const isBuiltInCategory = (value: string): value is BuiltInCategory => (categories as readonly string[]).includes(value);
+// Tidy a typed category: trimmed, single spaces, and folded onto a built-in or existing one when only the case differs.
+export function normalizeCategory(value: string, known: readonly string[] = []): string {
+  const clean = value.replace(/\s+/g, ' ').trim().slice(0, CUSTOM_CATEGORY_MAX);
+  const match = [...categories, ...known].find(item => item.toLocaleLowerCase() === clean.toLocaleLowerCase());
+  return match ?? (clean ? clean.charAt(0).toLocaleUpperCase() + clean.slice(1) : '');
+}
+// The book's own categories, in the order they were first used.
+export function customCategories(places: Pick<Memory, 'category'>[]): string[] {
+  const seen = new Map<string, string>();
+  for (const { category } of places) if (!isBuiltInCategory(category) && !seen.has(category.toLocaleLowerCase())) seen.set(category.toLocaleLowerCase(), category);
+  return [...seen.values()];
+}
 export interface Memory {
   id: string; country: Country; location: string; place: string; coordinates: [number, number];
   category: Category; date: string; title: string; story: string; photo: string; tag: string;
   region?: string; verdict?: Verdict;
+  // Who from the book's travelers went here. Missing means everyone.
+  who?: string[];
 }
 export const memories: Memory[] = [
   { id: 'goa', category: 'Beach', country: 'India', location: 'Goa', place: 'Morjim Beach', coordinates: [15.6308, 73.7169], date: '2025-02-14', title: 'A little saltwater therapy.', story: 'Bare feet, salty hair, and absolutely no plans. Found a tiny beach shack, ordered one coconut, and somehow stayed until sunset. I think this is what doing nothing perfectly looks like.', photo: goa, tag: 'Sunsets & slow days' },
@@ -29,6 +47,8 @@ export function nextMemory(id: string, places: Memory[] = memories): Memory {
   if (!next) throw new Error('The sample journey has no memories.');
   return next;
 }
+// Dates are optional: an undated memory formats to ''.
 export function formatDate(date: string) {
+  if (!date) return '';
   return new Intl.DateTimeFormat('en', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 }

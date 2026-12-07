@@ -1,4 +1,3 @@
-import { inTravelOrder } from '@/data/books';
 import { categories, formatDate, verdictLabels, type Memory } from '@/data/journey';
 import { regionOf } from '@/data/regions';
 
@@ -50,6 +49,8 @@ export function projectStops(points: [number, number][], box: { x: number; y: nu
   return xs.map((x, i) => points.length === 1 ? [box.x + box.w / 2, box.y + box.h / 2] : [offX + (x - minX) * scale, offY + (ys[i]! - minY) * scale]);
 }
 
+// Built-in categories first in their usual order, your own after.
+const catRank = (category: string) => { const at = (categories as readonly string[]).indexOf(category); return at < 0 ? categories.length : at; };
 export async function drawShareCard(input: ShareCardInput): Promise<HTMLCanvasElement> {
   if (document.fonts?.ready) await document.fonts.ready;
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
@@ -62,7 +63,7 @@ export async function drawShareCard(input: ShareCardInput): Promise<HTMLCanvasEl
   const titleLines = Math.min(2, wrap(ctx, input.title, W - 180, 2).length);
   ctx.fillStyle = muted; ctx.font = `36px ${sans}`; ctx.fillText(fit(ctx, input.subtitle, W - 180), 90, 260 + titleLines * 100 + 10);
   const top = 260 + titleLines * 100 + 70;
-  if (input.view === 'route') await drawRoute(ctx, inTravelOrder(input.places), top);
+  if (input.view === 'route') await drawRoute(ctx, input.places, top); // already in journey order
   else await drawPicks(ctx, input.places, top);
   // Footer
   ctx.fillStyle = green; ctx.fillRect(0, H - 170, W, 170);
@@ -177,7 +178,7 @@ async function photoInto(ctx: CanvasRenderingContext2D, place: Memory, x: number
 // Picks: the best place as a big postcard (photo, stamp, story), then the rest as small cards.
 async function drawPicks(ctx: CanvasRenderingContext2D, places: Memory[], top: number) {
   const rank = { 'Must Visit': 0, 'Worth It': 1, Skip: 3 } as const;
-  const sorted = [...places].filter(place => place.verdict !== 'Skip').sort((a, b) => (rank[a.verdict ?? 'Worth It'] - rank[b.verdict ?? 'Worth It']) || Number(!!b.photo) - Number(!!a.photo) || categories.indexOf(a.category) - categories.indexOf(b.category));
+  const sorted = [...places].filter(place => place.verdict !== 'Skip').sort((a, b) => (rank[a.verdict ?? 'Worth It'] - rank[b.verdict ?? 'Worth It']) || Number(!!b.photo) - Number(!!a.photo) || catRank(a.category) - catRank(b.category));
   const bottom = H - 170 - 40;
   const hero = sorted[0];
   if (!hero) { ctx.fillStyle = muted; ctx.font = `36px ${sans}`; ctx.fillText('No picks yet.', 100, top + 60); return; }

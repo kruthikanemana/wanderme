@@ -1,16 +1,18 @@
 import { z } from 'zod';
-import { categories, memories, verdicts, type Category, type Memory } from './journey';
+import { CUSTOM_CATEGORY_MAX, memories, verdicts, type BuiltInCategory, type Category, type Memory } from './journey';
 export const PLACES_KEY = 'wanderme.places.v1';
 export const placeSchema = z.object({
   id: z.string().min(1), country: z.string(), location: z.string(), place: z.string().trim().min(1),
   coordinates: z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]),
-  category: z.preprocess(value => value === 'Landmark' ? 'Hidden Gem' : value, z.enum(categories)),
+  category: z.preprocess(value => value === 'Landmark' ? 'Hidden Gem' : value, z.string().trim().min(1, 'Pick a category for this place.').max(CUSTOM_CATEGORY_MAX, 'Keep your category short.')),
   region: z.string().trim().max(100).optional(), verdict: z.enum(verdicts).optional(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(s => {
+  // Optional: '' means no date. Older saves always have one.
+  date: z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(s => {
     const d = new Date(`${s}T12:00:00Z`); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
-  }, 'Choose a valid visit date.'),
+  }, 'Choose a valid visit date.')]).default(''),
+  who: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
   title: z.string(), story: z.string(), photo: z.string().refine(s => !s || s.startsWith('data:image/') || s.startsWith('/') || s.startsWith('./') || s.startsWith('https://')), tag: z.string(),
-}).transform(({ region, verdict, ...place }) => ({ ...place, ...(region === undefined ? {} : { region }), ...(verdict === undefined ? {} : { verdict }) }));
+}).transform(({ region, verdict, who, ...place }) => ({ ...place, ...(region === undefined ? {} : { region }), ...(verdict === undefined ? {} : { verdict }), ...(who === undefined ? {} : { who }) }));
 export interface PlaceDraft { name: string; location: string; country: string; region?: string; coordinates: [number, number]; category: Category; zoom: number; destinationKind?: 'country' | 'region' | 'city'; }
 export interface MapFocus { coordinates: [number, number]; zoom: number; token: number; bounds?: [number, number][]; }
 export function parsePlaces(raw: string | null): Memory[] {
@@ -22,18 +24,18 @@ export function placeStats(places: Memory[]) {
   const countries = [...new Set(places.map(p => p.country.trim()).filter(Boolean))];
   return { countries: countries.length, places: places.length, countryNames: countries };
 }
-const categoryKeywords: [Category, string[]][] = [
+const categoryKeywords: [BuiltInCategory, string[]][] = [
   ['Cafe', ['cafe', 'coffee', 'coffee shop', 'bakery']],
   ['Food', ['restaurant', 'bar', 'eatery', 'diner', 'fast food', 'pub', 'food court']],
   ['Beach', ['beach', 'beach resort']],
   ['Stay', ['hotel', 'resort', 'hostel', 'villa', 'airbnb', 'guest house', 'motel', 'apartment', 'camp site']],
   ['Nature', ['park', 'waterfall', 'viewpoint', 'trek', 'nature reserve', 'forest', 'wood', 'peak']],
 ];
-function matchCategory(value: string): Category | undefined {
+function matchCategory(value: string): BuiltInCategory | undefined {
   const normalized = ` ${value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
   return categoryKeywords.find(([, keywords]) => keywords.some(keyword => normalized.includes(` ${keyword} `)))?.[0];
 }
-export function categoryForOsm(value: string, name = ''): Category {
+export function categoryForOsm(value: string, name = ''): BuiltInCategory {
   // Structured place types take precedence over potentially ambiguous names.
   const detected = matchCategory(value) ?? matchCategory(name);
   if (detected) return detected;

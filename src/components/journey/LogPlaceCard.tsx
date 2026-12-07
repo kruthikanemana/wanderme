@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
-import { Check, ImagePlus, MapPin, Pencil, Trash2, X, LoaderCircle } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, ImagePlus, MapPin, Pencil, Plus, Trash2, Users, X, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { categories, verdicts, verdictLabels, type Category, type Memory, type Verdict } from '@/data/journey';
+import { categories, CUSTOM_CATEGORY_MAX, formatDate, normalizeCategory, verdicts, verdictLabels, type Memory, type Verdict } from '@/data/journey';
 import { placeSchema, type PlaceDraft } from '@/data/places';
 import { CategoryIcon } from './CategoryIcon';
 async function readPhoto(file: File): Promise<string> {
@@ -19,18 +19,28 @@ async function readPhoto(file: File): Promise<string> {
 function today(): string { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; }
 const STORY_MAX = 1500;
 // A planning book holds places you haven't been to yet, so it asks why you want to go instead of
-// for a verdict, and its date starts on the trip. A Been there book starts on the last date you
-// used (or blank), so an old trip isn't silently saved as today.
-export function LogPlaceCard({ draft, existing, planning = false, defaultDate = '', onCancel, onSave, onDelete }: {
-  draft: PlaceDraft; existing?: Memory | undefined; planning?: boolean; defaultDate?: string;
+// for a verdict. Dates are optional everywhere: a planning book starts on the trip's first day,
+// a Been there book starts blank with a one-tap "same day as the last stop".
+// Who went and your own category are optional and stay folded away, so adding a place is no slower.
+export function LogPlaceCard({ draft, existing, planning = false, defaultDate = '', lastDate = '', travelers = [], bookCategories = [], onCancel, onSave, onDelete }: {
+  draft: PlaceDraft; existing?: Memory | undefined; planning?: boolean; defaultDate?: string; lastDate?: string;
+  travelers?: string[]; bookCategories?: string[];
   onCancel: () => void; onSave: (place: Memory) => string | null; onDelete?: (() => string | null) | undefined;
 }) {
   const [name, setName] = useState(existing?.place ?? draft.name);
   const [region, setRegion] = useState(existing?.region ?? draft.region ?? '');
   // A whole country, state or city isn't a cafe or a hidden gem, so nothing is preselected for it.
-  const [category, setCategory] = useState<Category | ''>(existing?.category ?? (draft.destinationKind ? '' : draft.category));
+  const [category, setCategory] = useState<string>(existing?.category ?? (draft.destinationKind ? '' : draft.category));
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customText, setCustomText] = useState('');
+  // The book's own categories, plus the one being edited if it's custom.
+  const ownCategories = [...new Set([...bookCategories, ...(category && !(categories as readonly string[]).includes(category) ? [category] : [])])];
+  const [who, setWho] = useState<string[]>(() => { const picked = (existing?.who ?? []).filter(name => travelers.includes(name)); return picked.length ? picked : travelers; });
+  const [whoOpen, setWhoOpen] = useState(false);
+  const everyone = who.length >= travelers.length;
   const [verdict, setVerdict] = useState<Verdict>(existing?.verdict ?? 'Worth It');
-  const [date, setDate] = useState(existing?.date ?? (defaultDate || (planning ? today() : '')));
+  const [date, setDate] = useState(existing ? existing.date : defaultDate);
+  const [dateOpen, setDateOpen] = useState(false);
   const [title, setTitle] = useState(existing?.title ?? '');
   const [note, setNote] = useState(existing?.story ?? '');
   const [photo, setPhoto] = useState(existing?.photo ?? '');
@@ -44,17 +54,26 @@ export function LogPlaceCard({ draft, existing, planning = false, defaultDate = 
     <form onSubmit={e => {
       e.preventDefault(); setError('');
       if (!category) { setError('Pick a category for this place.'); return; }
-      if (!date) { setError(planning ? 'Pick a day for this place.' : 'When did you go? Pick the date of your visit.'); return; }
-      if (!planning && date > today()) { setError('A visit can’t be in the future. For upcoming trips, use a Planning book.'); return; }
-      const result = placeSchema.safeParse({ id: existing?.id ?? crypto.randomUUID(), place: name, country: (existing?.country ?? draft.country).trim(), region: region.trim(), ...(planning && !existing?.verdict ? {} : { verdict }), location: existing?.location ?? draft.location, coordinates: existing?.coordinates ?? draft.coordinates, category, date, story: note.trim(), title: title.trim(), photo, tag: category });
+      if (!planning && date && date > today()) { setError('A visit can’t be in the future. For upcoming trips, use a Planning book.'); return; }
+      const result = placeSchema.safeParse({ id: existing?.id ?? crypto.randomUUID(), place: name, country: (existing?.country ?? draft.country).trim(), region: region.trim(), ...(planning && !existing?.verdict ? {} : { verdict }), location: existing?.location ?? draft.location, coordinates: existing?.coordinates ?? draft.coordinates, category, date, ...(travelers.length > 1 && !everyone ? { who } : {}), story: note.trim(), title: title.trim(), photo, tag: category });
       if (!result.success) { setError(result.error.issues[0]?.message || 'Please check the place details.'); return; }
       const failure = onSave(result.data); if (failure) setError(failure);
     }}>
       <div className="log-fields-row"><div><label className="log-label" htmlFor="place-name">Place name</label><input id="place-name" required maxLength={150} value={name} onChange={e => setName(e.target.value)} placeholder="Give this spot a name" /></div><div><label className="log-label" htmlFor="place-region">Region / State</label><input id="place-region" required maxLength={100} value={region} onChange={e => setRegion(e.target.value)} placeholder="Goa, Andaman, Coorg…" /></div></div>
       <p className="draft-address">{(existing?.location ?? draft.location) || `${draft.coordinates[0].toFixed(5)}, ${draft.coordinates[1].toFixed(5)}`}{draft.country && !(existing?.location ?? draft.location) ? ` · ${draft.country}` : ''}</p>
-      <label className="log-label" htmlFor="place-date">{planning ? 'Which day' : 'When you went'}</label>
-      <input id="place-date" type="date" required value={date} max={planning ? undefined : today()} onChange={e => setDate(e.target.value)} />
-      <fieldset className="category-fieldset"><legend className="log-label">Category</legend><div className="category-options">{categories.map(c => <Button key={c} type="button" variant="journalIcon" className={`category-option ${c === category ? 'selected' : ''}`} aria-pressed={c === category} onClick={() => setCategory(c)}><CategoryIcon category={c} />{c}</Button>)}</div></fieldset>
+      {date || dateOpen ? <><label className="log-label" htmlFor="place-date">{planning ? 'Which day' : 'When you went'} <span>optional</span></label>
+        <div className="date-row"><input id="place-date" type="date" value={date} max={planning ? undefined : today()} onChange={e => setDate(e.target.value)} autoFocus={dateOpen && !date} />{date && <Button type="button" variant="ghost" size="sm" className="date-clear" onClick={() => { setDate(''); setDateOpen(false); }} aria-label="Remove the date">No date</Button>}</div></>
+        : <div className="optional-row"><Button type="button" variant="ghost" size="sm" className="optional-toggle" onClick={() => setDateOpen(true)}><CalendarDays />Add a date<span>optional</span></Button>{lastDate && <Button type="button" variant="ghost" size="sm" className="optional-toggle same-day" onClick={() => setDate(lastDate)}>Same day as last stop · {formatDate(lastDate)}</Button>}</div>}
+      <fieldset className="category-fieldset"><legend className="log-label">Category</legend><div className="category-options">{[...categories, ...ownCategories].map(c => <Button key={c} type="button" variant="journalIcon" className={`category-option ${c === category ? 'selected' : ''}`} aria-pressed={c === category} onClick={() => setCategory(c)}><CategoryIcon category={c} />{c}</Button>)}
+        {!customOpen && <Button type="button" variant="journalIcon" className="category-option category-add" onClick={() => setCustomOpen(true)}><Plus />Your own</Button>}</div>
+        {customOpen && <div className="custom-category-row"><label className="sr-only" htmlFor="custom-category">Your own category</label><input id="custom-category" autoFocus maxLength={CUSTOM_CATEGORY_MAX} value={customText} placeholder="Surfing, Live music, Temples…" onChange={e => setCustomText(e.target.value)} onKeyDown={e => {
+          if (e.key === 'Enter') { e.preventDefault(); const value = normalizeCategory(customText, ownCategories); if (value) { setCategory(value); setCustomText(''); setCustomOpen(false); } }
+          if (e.key === 'Escape') { e.stopPropagation(); setCustomOpen(false); setCustomText(''); }
+        }} /><Button type="button" variant="journal" size="sm" disabled={!customText.trim()} onClick={() => { const value = normalizeCategory(customText, ownCategories); if (value) { setCategory(value); setCustomText(''); setCustomOpen(false); } }}><Check />Add</Button><Button type="button" variant="ghost" size="icon" aria-label="Cancel your own category" onClick={() => { setCustomOpen(false); setCustomText(''); }}><X /></Button></div>}</fieldset>
+      {travelers.length > 1 && <div className="who-went">
+        <Button type="button" variant="ghost" size="sm" className="optional-toggle who-toggle" aria-expanded={whoOpen} aria-controls="who-went-options" onClick={() => setWhoOpen(v => !v)}><Users />{planning ? 'Who’s going' : 'Who went'}: <b>{everyone ? 'Everyone' : who.join(', ')}</b><ChevronDown className={whoOpen ? 'open' : ''} /></Button>
+        {whoOpen && <div id="who-went-options" className="who-options" role="group" aria-label={planning ? 'Who’s going' : 'Who went'}>{travelers.map(name => { const on = who.includes(name); return <Button key={name} type="button" variant="journalIcon" size="sm" className={`who-option ${on ? 'selected' : ''}`} aria-pressed={on} onClick={() => setWho(current => on ? (current.length > 1 ? current.filter(item => item !== name) : current) : travelers.filter(item => item === name || current.includes(item)))}>{on && <Check />}{name}</Button>; })}{!everyone && <Button type="button" variant="ghost" size="sm" className="who-all" onClick={() => setWho(travelers)}>Everyone</Button>}</div>}
+      </div>}
       {(!planning || existing?.verdict) && <fieldset className="category-fieldset"><legend className="log-label">{planning ? 'Their verdict' : 'Quick verdict'}</legend><div className="verdict-options">{verdicts.map(v => <Button key={v} type="button" variant="journalIcon" className={`verdict-option ${v === verdict ? 'selected' : ''}`} aria-pressed={v === verdict} onClick={() => setVerdict(v)}>{verdictLabels[v]}</Button>)}</div></fieldset>}
       {!planning && <><label className="log-label" htmlFor="place-title">Title <span>optional</span></label><input id="place-title" maxLength={80} value={title} onChange={e => setTitle(e.target.value)} placeholder="A little saltwater therapy." /></>}
       <label className="log-label" htmlFor="place-note">{planning ? 'Why go' : 'Your story'} <span>{note.length > STORY_MAX - 200 ? `${STORY_MAX - note.length} left` : 'optional'}</span></label><textarea id="place-note" className="place-story" rows={2} maxLength={STORY_MAX} value={note} onChange={e => setNote(e.target.value)} placeholder={planning ? 'Heard the sunset here is unreal…' : 'Bare feet, one coconut, stayed till sunset…'} />

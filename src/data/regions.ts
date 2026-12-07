@@ -16,8 +16,9 @@ export function regionNames(places: Memory[]): string[] {
 }
 const shareSchema = z.object({ version: z.literal(1), places: z.array(placeSchema).max(200) });
 // Who shared the link and from which book, so the friend opening it knows whose picks these are.
-export interface ShareMeta { from?: string | undefined; book?: string | undefined; view?: 'route' | 'picks' | undefined }
-const metaSchema = z.object({ from: z.string().trim().max(40).optional().catch(undefined), book: z.string().trim().max(100).optional().catch(undefined), view: z.enum(['route', 'picks']).optional().catch(undefined) });
+// ordered: the places are already in journey order (the sender may have arranged them by hand).
+export interface ShareMeta { from?: string | undefined; book?: string | undefined; view?: 'route' | 'picks' | undefined; ordered?: boolean | undefined }
+const metaSchema = z.object({ from: z.string().trim().max(40).optional().catch(undefined), book: z.string().trim().max(100).optional().catch(undefined), view: z.enum(['route', 'picks']).optional().catch(undefined), ordered: z.boolean().optional().catch(undefined) });
 export function recommendationHash(places: Memory[], region: string, meta: ShareMeta = {}): string {
   const selected = placesInRegion(places, region);
   // An empty region shares every place in the book.
@@ -31,7 +32,7 @@ export function recommendationHash(places: Memory[], region: string, meta: Share
 export function parseSharePayload(raw: string): { places: Memory[]; meta: ShareMeta } {
   const result = shareSchema.parse(JSON.parse(raw));
   let meta: ShareMeta = {};
-  try { const m = metaSchema.parse(JSON.parse(raw)); meta = { ...(m.from ? { from: m.from } : {}), ...(m.book ? { book: m.book } : {}), ...(m.view ? { view: m.view } : {}) }; } catch { meta = {}; }
+  try { const m = metaSchema.parse(JSON.parse(raw)); meta = { ...(m.from ? { from: m.from } : {}), ...(m.book ? { book: m.book } : {}), ...(m.view ? { view: m.view } : {}), ...(m.ordered ? { ordered: true } : {}) }; } catch { meta = {}; }
   return { places: result.places, meta };
 }
 export function readRecommendations(hash: string, region: string): Memory[] | null {

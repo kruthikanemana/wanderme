@@ -36,7 +36,7 @@ function Welcome() {
   const [nameError, setNameError] = useState('');
   // The landing globe draws the visitor's own trips in travel order; with none yet, the sample route.
   const globe = useMemo<{ stops: GlobeStop[]; own: boolean }>(() => {
-    const visited = inTravelOrder(library.books.filter(book => book.kind !== 'planning').flatMap(book => book.places));
+    const visited = library.books.filter(book => book.kind !== 'planning').flatMap(book => inTravelOrder(book.places, book.ordered));
     const source = visited.length ? visited : memories;
     return { stops: source.map(place => ({ name: place.place, coordinates: place.coordinates })), own: visited.length > 0 };
   }, [library.books]);

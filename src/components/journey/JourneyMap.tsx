@@ -191,11 +191,10 @@ export default function JourneyMap(props: Props) {
       'fill-color': ['match', ['get', 'tint'], ...TINTS.flatMap((c, i) => [i, c]), TINTS[0]!] as never,
       'fill-opacity': ['interpolate', ['linear'], ['zoom'], 2, dark(latest.current.look) ? 0 : 0.5, 5, dark(latest.current.look) ? 0 : 0.12, 7, 0] as never } }, before);
   }, [map, world, styleVersion]);
-  // Animated dotted trail joining places in the order they were visited.
+  // Animated dotted trail joining places in journey order (places arrive already ordered: by hand, or by date).
   useEffect(() => {
     if (!map) return;
-    const ordered = [...props.places].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-    const coordinates = ordered.map(place => [place.coordinates[1], place.coordinates[0]]);
+    const coordinates = props.places.map(place => [place.coordinates[1], place.coordinates[0]]);
     const data = { type: 'FeatureCollection' as const, features: coordinates.length > 1 ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates } }] : [] };
     const source = map.getSource('route');
     if (source instanceof GeoJSONSource) source.setData(data);
