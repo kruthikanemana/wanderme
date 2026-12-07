@@ -1163,3 +1163,9 @@ body:has(.wander-app) { overscroll-behavior: none; }
 .join-card { margin: 0; }
 .join-loading { display: flex; align-items: center; gap: 10px; }
 .name-form { display: grid; gap: 8px; }
+/* Pin names (T-035): when a view holds a handful of places, each pin carries its name so a
+   friend can read the map without tapping every diamond. */
+.globe-pin-button { position: relative; overflow: visible; }
+.pin-label { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: -4px; max-width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--border); box-shadow: var(--shadow-soft); font-size: 11px; font-weight: 600; line-height: 1.35; color: var(--foreground); pointer-events: none; }
+.memory-marker.is-active .pin-label { border-color: var(--primary); }
+@media (max-width: 767px) { .pin-label { font-size: 10px; max-width: 104px; } }
