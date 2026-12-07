@@ -85,11 +85,13 @@ const palettes: Record<Mood, { ocean: [string, string]; land: string; coast: str
   night: { ocean: ['#2b3f66', '#14213d'], land: '#4d5d7d', coast: '#7c8db1', night: '6, 10, 28', glow: 'rgba(120, 150, 255, 0.35)' },
 };
 
-export function LandingGlobe({ stops, label, focusStops = false, className = '' }: { stops: GlobeStop[]; label: string; focusStops?: boolean; className?: string }) {
+export function LandingGlobe({ stops, label, focusStops = false, className = '', theme }: { stops: GlobeStop[]; label: string; focusStops?: boolean; className?: string; theme?: 'light' | 'dark' }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [now, setNow] = useState(() => new Date());
   const home = useMemo(() => homeFromTimeZone(now), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const mood = moodAt(now.getHours());
+  const clockMood = moodAt(now.getHours());
+  // The app theme wins: dark is always night; light is never night, so the globe stays sunny.
+  const mood: Mood = theme === 'dark' ? 'night' : theme === 'light' && clockMood === 'night' ? 'day' : clockMood;
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(id); }, []);
 
   useEffect(() => {
@@ -235,7 +237,7 @@ export function LandingGlobe({ stops, label, focusStops = false, className = '' 
   }, [stops, mood, home]);
 
   const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(now);
-  const moodWord = { dawn: 'Sunrise', day: 'Daytime', dusk: 'Evening', night: 'Night' }[mood];
+  const moodWord = { dawn: 'Sunrise', day: 'Daytime', dusk: 'Evening', night: 'Night' }[clockMood];
   return <figure className={`landing-globe mood-${mood} ${className}`}>
     <canvas ref={canvas} role="img" aria-label={label} />
     <figcaption><span className="landing-globe-dot" />{moodWord} in {home.label} · {time}</figcaption>
