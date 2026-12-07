@@ -1145,3 +1145,21 @@ body:has(.wander-app) { overscroll-behavior: none; }
   .wander-app:has(.crew-nudge) .log-here-button, .wander-app:has(.crew-nudge) .globe-category-filter { display: none; }
   .wander-app:has(.empty-book-prompt) .map-controls, .wander-app:has(.crew-nudge) .map-controls { bottom: var(--tip-clear, 150px); }
 }
+
+/* Planning with friends */
+.invite-button { gap: 6px; }
+.plan-status { width: 8px; height: 8px; border-radius: 50%; background: #c9b9a3; display: inline-block; }
+.plan-status.plan-live { background: #3f9a6b; box-shadow: 0 0 0 3px rgb(63 154 107 / 0.18); }
+.plan-status.plan-offline { background: #d9673f; }
+.invite-ready { display: grid; gap: 12px; }
+.invite-members { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.invite-link { width: 100%; font-size: 13px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--muted); }
+.invite-reset { justify-self: start; font-size: 12px; }
+.invite-email summary { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; color: var(--muted-foreground); }
+.invite-email form { display: flex; gap: 8px; margin-top: 8px; }
+.invite-email input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.join-plan { min-height: 100dvh; display: grid; place-items: center; align-content: center; gap: 20px; padding: 24px 16px; background: radial-gradient(ellipse at 50% 30%, #fdf6ec, #f3e7d8); }
+.join-brand { display: inline-flex; align-items: center; gap: 8px; font-size: 22px; }
+.join-card { margin: 0; }
+.join-loading { display: flex; align-items: center; gap: 10px; }
+.name-form { display: grid; gap: 8px; }
