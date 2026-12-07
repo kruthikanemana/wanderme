@@ -150,6 +150,8 @@ export default function JourneyMap(props: Props) {
   const [styleVersion, setStyleVersion] = useState(0);
   const lastLevel = useRef('');
   const fallback = useRef(OFFLINE_BASEMAP);
+  // False from each setStyle until its style.load: adding sources or layers in between throws.
+  const ready = useRef(false);
   useEffect(() => {
     if (!container.current) return;
     setWorkerUrl(workerUrl);
@@ -165,9 +167,10 @@ export default function JourneyMap(props: Props) {
       setError('The globe needs WebGL. Please try a browser with hardware acceleration enabled.');
       return;
     }
-    { const first = firstStyle(latest.current.look ?? 'map'); if (typeof first === 'string') instance.setStyle(first, { transformStyle }); }
+    { const first = firstStyle(latest.current.look ?? 'map'); if (typeof first === 'string') { ready.current = false; instance.setStyle(first, { transformStyle }); } }
     instance.on('style.load', () => {
       if (!instance.getStyle().layers.length) return; // the empty placeholder before the street map arrives
+      ready.current = true;
       instance.setProjection({ type: 'globe' });
       const sky = lookSky[latest.current.look ?? 'map'];
       if (sky) instance.setSky(sky as never);
@@ -181,7 +184,7 @@ export default function JourneyMap(props: Props) {
     });
     instance.on('error', event => {
       // Basemap style or tiles failed before the globe was ready: swap to the offline basemap once.
-      if (!fallback.current && (!instance.isStyleLoaded() || !instance.getStyle().layers.length) && !event.error.message.includes('WebGL')) { fallback.current = true; const look = latest.current.look ?? 'map'; instance.setStyle(look === 'map' ? offlineStyle() : imageryStyle(look)); return; }
+      if (!fallback.current && (!instance.isStyleLoaded() || !instance.getStyle().layers.length) && !event.error.message.includes('WebGL')) { fallback.current = true; ready.current = false; const look = latest.current.look ?? 'map'; instance.setStyle(look === 'map' ? offlineStyle() : imageryStyle(look)); return; }
       if (event.error.message.includes('WebGL')) setError('The globe needs WebGL. Please try a browser with hardware acceleration enabled.'); });
     const controller = new AbortController();
     fetch(WORLD_URL, { signal: controller.signal }).then(response => { if (!response.ok) throw new Error(); return response.json(); }).then((data: FeatureCollection) => { data.features.forEach(f => { f.properties = { ...f.properties, tint: tintIndex(String(f.properties?.['name'] ?? '')) }; }); setWorld(data); }).catch(() => { if (!controller.signal.aborted) setError('Country outlines couldn’t load. You can still search and log places.'); });
@@ -211,7 +214,7 @@ export default function JourneyMap(props: Props) {
   }, [world, props.draft, props.onDraftCountry]);
   // Colourful atlas tint under everything else.
   useEffect(() => {
-    if (!map || !world || map.getSource('world-tint')) return;
+    if (!map || !world || !ready.current || map.getSource('world-tint')) return;
     map.addSource('world-tint', { type: 'geojson', data: world });
     const before = ['seasons-fill', 'night-fill', 'visited-fill'].find(id => map.getLayer(id));
     map.addLayer({ id: 'world-tint', type: 'fill', source: 'world-tint', paint: {
@@ -220,7 +223,7 @@ export default function JourneyMap(props: Props) {
   }, [map, world, styleVersion]);
   // Animated dotted trail joining places in journey order (places arrive already ordered: by hand, or by date).
   useEffect(() => {
-    if (!map) return;
+    if (!map || !ready.current) return;
     const coordinates = props.places.map(place => [place.coordinates[1], place.coordinates[0]]);
     const data = { type: 'FeatureCollection' as const, features: coordinates.length > 1 ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates } }] : [] };
     const source = map.getSource('route');
@@ -257,7 +260,7 @@ export default function JourneyMap(props: Props) {
     return () => { cancelAnimationFrame(frame); ['mousedown', 'touchstart', 'wheel', 'keydown'].forEach(type => canvas.removeEventListener(type, pause)); };
   }, [map]);
   useEffect(() => {
-    if (!map || !world) return;
+    if (!map || !world || !ready.current) return;
     const visited = [...new Set(props.places.map(place => place.country.toLowerCase()))];
     const data = { ...world, features: world.features.filter(feature => visited.includes(String(feature.properties?.['name']).toLowerCase())) };
     const source = map.getSource('visited-countries');
@@ -269,7 +272,7 @@ export default function JourneyMap(props: Props) {
     }
   }, [map, world, props.places, styleVersion]);
   useEffect(() => {
-    if (!map || !world) return;
+    if (!map || !world || !ready.current) return;
     const name = (props.country || '').toLowerCase();
     const match = ['==', ['downcase', ['to-string', ['get', 'name']]], name];
     if (!map.getSource('focus-world')) {
@@ -288,15 +291,16 @@ export default function JourneyMap(props: Props) {
     const look = props.look ?? 'map';
     let live = true;
     if (shownLook.current !== null && shownLook.current !== look) {
+      ready.current = false;
       map.setStyle(look === 'map' ? (fallback.current ? offlineStyle() : TILE_STYLE_URL) : imageryStyle(look), { diff: false, transformStyle });
     }
     shownLook.current = look;
-    if (look !== 'map' && !fallback.current) void blendedStyle(look).then(style => { if (live && style && shownLook.current === look) map.setStyle(style, { diff: false }); });
+    if (look !== 'map' && !fallback.current) void blendedStyle(look).then(style => { if (live && style && shownLook.current === look) { ready.current = false; map.setStyle(style, { diff: false }); } });
     return () => { live = false; };
   }, [map, props.look]);
   // Seasons: tint each country by its approximate season in the chosen month.
   useEffect(() => {
-    if (!map || !world) return;
+    if (!map || !world || !ready.current) return;
     const month = props.seasonMonth ?? null;
     const data = month ? { ...world, features: world.features.map(feature => ({ ...feature, properties: { ...feature.properties, season: seasonAt(centerLat(feature), month) } })) } : { type: 'FeatureCollection' as const, features: [] };
     const source = map.getSource('seasons');
@@ -310,6 +314,7 @@ export default function JourneyMap(props: Props) {
     if (!map) return;
     const empty = { type: 'FeatureCollection' as const, features: [] };
     const draw = () => {
+      if (!ready.current) return;
       const data = props.daylight ? nightPolygon(new Date()) : empty;
       const source = map.getSource('night');
       if (source instanceof GeoJSONSource) source.setData(data);
