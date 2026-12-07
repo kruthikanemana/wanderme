@@ -56,8 +56,9 @@ export async function packShare(places: Memory[], region: string, meta: ShareMet
   if (!selected.length) throw new Error(region.trim() ? 'There are no recommendations in this region yet.' : 'Add a place before sharing your map.');
   if (selected.length > 200) throw new Error(region.trim() ? 'This collection is too large for one link. Share a smaller region.' : 'Your map is too large for one link. Share a region instead.');
   const pictures = photos ? await linkPhotos(selected, make) : new Map<string, string>();
-  const payload = JSON.stringify({ version: 1, ...(meta.from ? { from: meta.from.slice(0, 40) } : {}), ...(meta.book ? { book: meta.book.slice(0, 100) } : {}), ...(meta.view ? { view: meta.view } : {}),
-    places: selected.map(place => ({ ...place, region: regionOf(place), photo: pictures.get(place.id) ?? '' })) });
+  const payload = JSON.stringify({ version: 1, ...(meta.from ? { from: meta.from.slice(0, 40) } : {}), ...(meta.book ? { book: meta.book.slice(0, 100) } : {}), ...(meta.view ? { view: meta.view } : {}), ...(meta.ordered ? { ordered: true } : {}),
+    // Who went where stays in the book: friends' names don't travel in a public link.
+    places: selected.map(({ who: _who, ...place }) => ({ ...place, region: regionOf(place), photo: pictures.get(place.id) ?? '' })) });
   const hash = canCompress() ? `z=${toBase64Url(await pipe(new TextEncoder().encode(payload), new CompressionStream('deflate-raw')))}` : new URLSearchParams({ recs: payload }).toString();
   if (hash.length > LINK_LIMIT) throw new Error('This collection is too large for one link. Turn off photos or share a smaller region.');
   return { hash, photos: [...pictures.values()].filter(Boolean).length, withPhotos: selected.filter(place => place.photo).length };

@@ -1170,6 +1170,52 @@ body:has(.wander-app) { overscroll-behavior: none; }
 .memory-marker.is-active .pin-label { border-color: var(--primary); }
 @media (max-width: 767px) { .pin-label { font-size: 10px; max-width: 104px; } }
 
+/* Journey editing: optional date, your own categories, who went, arranging stops */
+.optional-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 12px; }
+.optional-toggle { height: 32px; padding: 0 10px; font-size: 11px; gap: 6px; color: var(--foreground); border: 1px dashed var(--border); border-radius: 6px; }
+.optional-toggle > span { font-size: 9px; color: var(--muted-foreground); }
+.optional-toggle svg { width: 14px; height: 14px; color: var(--primary); }
+.optional-toggle.same-day { border-style: solid; background: var(--journal-tint); color: var(--primary); }
+.date-row { display: flex; gap: 6px; align-items: center; }
+.date-row input { flex: 1; min-width: 0; }
+.date-clear { font-size: 10px; height: 32px; flex-shrink: 0; color: var(--muted-foreground); }
+.category-add { border-style: dashed; color: var(--muted-foreground); }
+.category-add svg { width: 13px; height: 13px; }
+.custom-category-row { display: flex; gap: 6px; align-items: center; margin-top: 8px; animation: panel-in 160ms ease-out; }
+.custom-category-row input { flex: 1; min-width: 0; }
+.who-went { margin: 4px 0 12px; }
+.who-toggle { width: 100%; justify-content: flex-start; }
+.who-toggle b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.who-toggle .lucide-chevron-down { margin-left: auto; transition: transform 160ms ease; }
+.who-toggle .lucide-chevron-down.open { transform: rotate(180deg); }
+.who-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; animation: panel-in 160ms ease-out; }
+.who-option { height: 32px; font-size: 11px; box-shadow: none; gap: 4px; padding: 0 11px; }
+.who-option svg { width: 12px; height: 12px; }
+.who-option.selected { background: var(--journal-tint); color: var(--primary); border-color: var(--primary); }
+.who-all { height: 32px; font-size: 10px; color: var(--muted-foreground); }
+.memory-date { flex-wrap: wrap; gap: 14px; }
+.memory-date > span { display: inline-flex; gap: 7px; align-items: center; }
+.memory-crew { color: var(--journal-green); }
+.arrange-toggle { margin: 0 20px 10px; height: 32px; font-size: 11px; box-shadow: none; align-self: flex-start; }
+.arrange-stops { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.arrange-hint { font-size: 10px; color: var(--muted-foreground); padding: 0 20px 12px; border-bottom: 1px solid var(--border); margin: 0; }
+.arrange-list { position: relative; user-select: none; -webkit-user-select: none; list-style: none; margin: 0; padding: 9px 12px; overflow-y: auto; flex: 1; overscroll-behavior: contain; }
+.arrange-row { display: flex; align-items: center; gap: 8px; padding: 6px; margin-bottom: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; transition: box-shadow 160ms ease, transform 160ms ease; }
+.arrange-row.dragging { position: relative; z-index: 2; transition: box-shadow 160ms ease; box-shadow: var(--shadow-floating); border-color: var(--primary); }
+.arrange-row .journey-thumb, .arrange-row .place-thumb-empty { width: 38px; height: 38px; }
+.stop-number { width: 22px; height: 22px; border-radius: 50%; display: grid; place-content: center; flex-shrink: 0; background: var(--journal-green); color: var(--surface); font-size: 10px; font-weight: 700; }
+.arrange-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.arrange-text b { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arrange-text small { font-size: 10px; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arrange-arrows { display: flex; flex-shrink: 0; }
+.arrange-arrows button { width: 28px; height: 28px; }
+.arrange-arrows svg { width: 14px; height: 14px; }
+.drag-handle { display: grid; place-content: center; width: 34px; height: 44px; flex-shrink: 0; touch-action: none; cursor: grab; color: var(--muted-foreground); border-radius: 4px; background: none; border: 0; }
+.drag-handle:active { cursor: grabbing; color: var(--primary); background: var(--journal-tint); }
+.arrange-footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); margin: 0 20px; padding: 12px 0; }
+@media (max-width: 767px) { .arrange-row .journey-thumb, .arrange-row .place-thumb-empty { display: none; } .drag-handle { width: 40px; } }
+@media (prefers-reduced-motion: reduce) { .arrange-row, .who-toggle .lucide-chevron-down { transition: none; } }
+.places-sidebar:has(.arrange-stops) .places-sidebar-footer { display: none; }
 /* Globe backdrop (kru, 2026-12-07): night and satellite sit in deep starry space; the map look
    sits in a warm sunny sky. The map canvas is transparent around the globe so this shows through. */
 .globe-journal .journey-map, .globe-journal .map-loading, .wander-app.night-theme .journey-map, .wander-app.night-theme .map-loading { background: transparent; }

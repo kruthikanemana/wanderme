@@ -18,6 +18,8 @@ const bookSchema = z.object({
   faces: z.array(z.union([z.literal(''), z.string().startsWith('data:image/').max(60_000)])).max(12).default([]),
   // Drawn look per traveler, same order as travelers (null = default look).
   looks: z.array(lookSchema.nullable()).max(12).default([]),
+  // True once the traveler has arranged the stops by hand: places[] is then the journey order.
+  ordered: z.boolean().optional(),
   tripStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   tripEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   // Set when this plan is shared online with friends: places then sync with the shared copy.
@@ -94,9 +96,32 @@ export function removeBookPlace(books: JourneyBook[], id: string, placeId: strin
   if (!books.some(item => item.id === id)) throw new Error('This book no longer exists. Return home to choose another book.');
   return books.map(item => item.id === id ? { ...item, places: item.places.filter(old => old.id !== placeId) } : item);
 }
-// Stops in travel order: by visit date, and in the order they were logged within a day.
-export function inTravelOrder(places: Memory[]): Memory[] {
-  return places.map((place, index) => ({ place, index })).sort((a, b) => a.place.date.localeCompare(b.place.date) || a.index - b.index).map(({ place }) => place);
+// Stops in travel order. Once arranged by hand, the saved order is the journey. Otherwise dated stops
+// go by date (logging order within a day) and undated ones follow in the order they were logged.
+export function inTravelOrder(places: Memory[], ordered = false): Memory[] {
+  if (ordered) return [...places];
+  return places.map((place, index) => ({ place, index })).sort((a, b) =>
+    (a.place.date ? 0 : 1) - (b.place.date ? 0 : 1) || a.place.date.localeCompare(b.place.date) || a.index - b.index).map(({ place }) => place);
+}
+// Save a hand-made journey order. ids must be exactly the book's places, in their new order.
+export function reorderBookPlaces(books: JourneyBook[], id: string, ids: string[]): JourneyBook[] {
+  const book = books.find(item => item.id === id);
+  if (!book) throw new Error('This book no longer exists. Return home to choose another book.');
+  const byId = new Map(book.places.map(place => [place.id, place]));
+  const places = ids.map(placeId => byId.get(placeId)).filter((place): place is Memory => !!place);
+  // A place added or removed in another tab since: keep it rather than lose it.
+  const missing = book.places.filter(place => !ids.includes(place.id));
+  return books.map(item => item.id === id ? { ...item, places: [...places, ...missing], ordered: true } : item);
+}
+// Go back to date order: the places are saved sorted by date and the hand-made flag is dropped.
+export function setBookDateOrder(books: JourneyBook[], id: string): JourneyBook[] {
+  if (!books.some(item => item.id === id)) throw new Error('This book no longer exists. Return home to choose another book.');
+  return books.map(item => { if (item.id !== id) return item; const { ordered: _old, ...rest } = item; return { ...rest, places: inTravelOrder(item.places) }; });
+}
+// Who went to a place, as names from the book's current travelers. Empty means everyone.
+export function placeCrew(place: Pick<Memory, 'who'>, travelers: string[]): string[] {
+  const picked = (place.who ?? []).filter(name => travelers.includes(name));
+  return picked.length && picked.length < travelers.length ? picked : [];
 }
 export function readBookLibrary(storage: Pick<Storage, 'getItem' | 'setItem'>): JourneyBook[] {
   const raw = storage.getItem(BOOKS_KEY);
