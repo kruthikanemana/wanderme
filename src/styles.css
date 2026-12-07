@@ -1337,3 +1337,42 @@ body:has(.wander-app) { overscroll-behavior: none; }
   }
   .welcome-postcard:hover { rotate: -1.5deg; translate: 0 -4px; transition: rotate 300ms var(--ease-out), translate 300ms var(--ease-out); }
 }
+
+/* Phone navigation (2026-12-07). One toolbar row under the search box, laid out as a flex row so
+   My Places, Invite, Share and Drop Pin can never sit on top of each other, with the World >
+   country > state trail on its own line below it. On larger screens the wrapper is invisible
+   and every piece keeps its own desktop position. */
+.journey-toolbar { display: contents; }
+@media (max-width: 767px) {
+  .globe-journal .journey-toolbar { position: absolute; z-index: 21; top: 122px; left: 15px; right: 15px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; pointer-events: none; }
+  .globe-journal .journey-toolbar > *, .globe-journal .journey-toolbar .logger-left-tools > * { pointer-events: auto; }
+  .globe-journal .journey-toolbar .logger-left-tools { display: contents; }
+  .globe-journal .journey-toolbar .region-tools { position: static; display: flex; gap: 8px; max-width: none; pointer-events: none; }
+  .globe-journal .journey-toolbar .region-tools > * { pointer-events: auto; }
+  .globe-journal .journey-toolbar .region-tools:empty { display: none; }
+  .globe-journal .journey-toolbar .drop-pin-toggle { position: static; margin-left: auto; height: 40px; }
+  .globe-journal .journey-toolbar::after { content: ''; order: 9; flex-basis: 100%; height: 0; margin-top: -8px; }
+  /* The trail is the only way back up a level, so it stays readable and easy to tap, even on the smallest phones. */
+  .globe-journal .journey-toolbar .logger-breadcrumb { display: flex; order: 10; max-width: 100%; width: max-content; margin-top: 0; overflow-x: auto; padding: 2px 4px; }
+  .globe-journal .journey-toolbar .logger-breadcrumb > svg { display: block; width: 12px; height: 12px; }
+  .globe-journal .journey-toolbar .logger-breadcrumb button { min-height: 36px; height: 36px; font-size: 12px; max-width: 120px; padding: 0 8px; flex-shrink: 0; }
+  .globe-journal .journey-toolbar .logger-breadcrumb button svg { width: 14px; height: 14px; }
+  .globe-journal .invite-button span { display: none; }
+  .globe-journal .invite-button, .globe-journal .share-region-button { width: 40px; min-width: 40px; height: 40px; padding: 0; justify-content: center; position: relative; }
+  .globe-journal .share-region-button span { display: none; }
+  .globe-journal .invite-button .plan-status { position: absolute; top: 4px; right: 4px; }
+  /* A state view adds a category bar at the bottom: lift the globe buttons above it. */
+  .globe-journal:has(.globe-category-filter) .globe-layers { bottom: calc(160px + env(safe-area-inset-bottom)); }
+  .globe-journal:has(.globe-category-filter) .map-controls { bottom: calc(160px + env(safe-area-inset-bottom)); }
+  .globe-category-filter button { width: 40px; height: 40px; }
+  /* Close buttons big enough for a thumb. */
+  .memory-close { width: 40px; height: 40px; }
+  .memory-edit { right: 62px; height: 40px; }
+  .dialog-close { top: 6px; right: 6px; padding: 12px; }
+}
+@media (max-width: 359px) {
+  /* Smallest phones: Drop Pin and My Places shrink so the row still fits on one line. */
+  .globe-journal .journey-toolbar .drop-pin-toggle { font-size: 0; gap: 0; width: 40px; padding: 0; }
+  .globe-journal .journey-toolbar .drop-pin-toggle svg { width: 18px; height: 18px; }
+  .globe-journal .journey-toolbar { gap: 6px; }
+}
