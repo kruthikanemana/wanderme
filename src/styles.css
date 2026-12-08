@@ -1344,7 +1344,7 @@ body:has(.wander-app) { overscroll-behavior: none; }
 .globe-sky-satellite { background:
   radial-gradient(ellipse 120% 70% at 50% 115%, oklch(0.42 0.12 300 / 0.55), transparent 60%),
   radial-gradient(ellipse at 50% 45%, oklch(0.24 0.07 270) 0%, oklch(0.13 0.05 275) 45%, oklch(0.07 0.025 270) 85%); }
-.sky-halo { position: absolute; left: 50%; top: 50%; width: min(78vmin, 760px); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+.sky-halo { position: absolute; left: 50%; top: 50%; width: 86vmin; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
   background: radial-gradient(circle, transparent 54%, rgb(124 200 255 / 0.32) 61%, rgb(124 200 255 / 0.1) 68%, transparent 74%); filter: blur(6px); }
 @media (prefers-reduced-motion: no-preference) { .sky-halo { animation: halo-breathe 7s ease-in-out infinite; } }
 @keyframes halo-breathe { 50% { opacity: 0.7; scale: 1.03; } }
@@ -1388,3 +1388,8 @@ body:has(.wander-app) { overscroll-behavior: none; }
 /* Credits stay visible (Esri, OpenStreetMap, OpenFreeMap) but small. */
 .journey-map .maplibregl-ctrl-attrib { font-size: 9px; background: var(--glass-bg); backdrop-filter: blur(8px); color: var(--glass-text); max-width: min(70vw, 560px); }
 .journey-map .maplibregl-ctrl-attrib a { color: inherit; }
+.wander-app.night-theme .logger-stats b { color: var(--glass-text); }
+.wander-app.night-theme .logger-stats { color: rgb(235 240 255 / 0.72); }
+.globe-sky:not(.is-world) .sky-halo { display: none; }
+@media (max-width: 767px) { .globe-layers, .globe-journal .globe-layers { bottom: calc(150px + env(safe-area-inset-bottom)); } }
+@media (min-width: 768px) { .sky-halo { width: 58vmin; } }
