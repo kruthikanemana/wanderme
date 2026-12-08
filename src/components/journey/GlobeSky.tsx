@@ -15,6 +15,10 @@ function starLayer(count: number, seed: number, size: number): string {
 
 export function GlobeSky({ look, world = true }: { look: GlobeLook; world?: boolean }) {
   const stars = useMemo(() => [starLayer(260, 7, 0), starLayer(90, 13, 0.5), starLayer(28, 29, 1)], []);
+  // Painted: a sheet of warm paper with soft cream clouds drifting around the edges, like a storybook map.
+  if (look === 'painted') return <div className="globe-sky globe-sky-painted" aria-hidden="true">
+    <span className="paper-cloud paper-cloud-1" /><span className="paper-cloud paper-cloud-2" /><span className="paper-cloud paper-cloud-3" /><span className="paper-cloud paper-cloud-4" /><span className="paper-cloud paper-cloud-5" />
+  </div>;
   if (look === 'map') return <div className="globe-sky globe-sky-day" aria-hidden="true">
     <div className="sky-sun"><span className="sky-rays" /></div>
     <span className="sky-cloud sky-cloud-1" /><span className="sky-cloud sky-cloud-2" /><span className="sky-cloud sky-cloud-3" />

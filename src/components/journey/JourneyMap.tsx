@@ -11,15 +11,18 @@ import type { MapFocus, PlaceDraft } from '@/data/places';
 import { groupPlaces } from '@/data/globe';
 import { nightPolygon, seasonAt } from '@/data/sky';
 import { arc } from '@/data/arc';
+import { weatherIcon, weatherKey, weatherKind, weatherWords, type PlaceWeather } from '@/lib/weather';
 import { Button } from '@/components/ui/button';
 import { travelerGroupSvg, travelerSvg } from './Traveler';
 import type { Look } from '@/data/looks';
 import { CategoryIcon } from './CategoryIcon';
-import type { GlobeLook } from '@/lib/globe-look';
+import { vectorLook, type GlobeLook } from '@/lib/globe-look';
+import { paintedStyle, PAINTED_SKY } from './painted-style';
+type ImageryLook = 'night' | 'satellite';
 interface Props {
   places: Memory[]; active: Memory | null; focus: MapFocus | null; draft: PlaceDraft | null;
   country: string; region: string; dropMode: boolean; looks?: (Look | null)[];
-  look?: GlobeLook; daylight?: boolean; seasonMonth?: number | null;
+  look?: GlobeLook; daylight?: boolean; weather?: Record<string, PlaceWeather> | null; seasonMonth?: number | null;
   onDrop: (draft: PlaceDraft) => void; onMemory: (memory: Memory) => void; onReady: (map: Map) => void;
   onDraftCountry: (country: string) => void; onCountry: (country: string) => void; onRegion: (region: string, country: string) => void;
 }
@@ -37,15 +40,16 @@ const OFFLINE_BASEMAP = import.meta.env['VITE_OFFLINE_BASEMAP'] === '1';
 // Self-contained basemap drawn from our own country outlines. Used when the tile server is
 // unreachable (blocked network, outage) so the globe still renders instead of staying blank.
 // Night theme always uses this basemap too, since the tile style has no dark variant.
-function offlineStyle(night = false): StyleSpecification {
+function offlineStyle(night = false, painted = false): StyleSpecification {
   const token = (name: string) => mapColor(night ? `${name}-night` : name);
   return {
     version: 8,
     sources: { land: { type: 'geojson', data: new URL(WORLD_URL, window.location.href).href } },
     layers: [
-      { id: 'ocean', type: 'background', paint: { 'background-color': night ? token('--map-ocean') : '#a9d8e0' } },
-      { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': token('--map-land') } },
-      { id: 'land-border', type: 'line', source: 'land', paint: { 'line-color': token('--map-neutral-border'), 'line-width': 0.6 } },
+      { id: 'ocean', type: 'background', paint: { 'background-color': night ? token('--map-ocean') : painted ? '#9cc9d6' : '#a9d8e0' } },
+      { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': painted ? '#f1e4c6' : token('--map-land') } },
+      ...(painted ? [{ id: 'coast-wash', type: 'line' as const, source: 'land', paint: { 'line-color': '#d7ecef', 'line-width': 9, 'line-blur': 7, 'line-opacity': 0.9 } }] : []),
+      { id: 'land-border', type: 'line', source: 'land', paint: { 'line-color': painted ? '#8a6a4f' : token('--map-neutral-border'), 'line-width': painted ? 0.8 : 0.6 } },
     ],
   };
 }
@@ -63,7 +67,7 @@ const ESRI: Imagery = { tiles: 'https://server.arcgisonline.com/ArcGIS/rest/serv
 const EOX: Imagery = { tiles: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg', maxzoom: 15, fade: [14.5, 16.5], ocean: '#0b2545', border: '#ffffff',
   attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless 2016 by EOX</a>, CC BY 4.0' };
 let satelliteFallback = import.meta.env['VITE_SATELLITE'] === 'eox';
-const imagery: Record<Exclude<GlobeLook, 'map'>, Imagery> = {
+const imagery: Record<ImageryLook, Imagery> = {
   night: { tiles: NIGHT_TILES, maxzoom: 4, fade: [5, 7], ocean: '#050914', border: '#6f7fa8', dim: '#0a1230',
     attribution: 'Night lights: <a href="https://earthobservatory.nasa.gov/features/NightLights">NASA Earth Observatory</a>' },
   get satellite() { return satelliteFallback ? EOX : ESRI; },
@@ -72,7 +76,7 @@ const imagery: Record<Exclude<GlobeLook, 'map'>, Imagery> = {
 const absolute = (tiles: string) => tiles.startsWith('/') ? `${window.location.origin}${tiles}` : tiles;
 const imageryOpacity = (fade: [number, number]) => ['interpolate', ['linear'], ['zoom'], fade[0], 1, fade[1], 0];
 // Imagery on its own: used offline, or until the street map style has loaded.
-function imageryStyle(look: Exclude<GlobeLook, 'map'>): StyleSpecification {
+function imageryStyle(look: ImageryLook): StyleSpecification {
   const source = imagery[look];
   return {
     version: 8,
@@ -106,6 +110,8 @@ export function calmStyle(base: StyleSpecification, recolor = true): StyleSpecif
   }) };
 }
 const transformStyle = (_previous: StyleSpecification | undefined, next: StyleSpecification) => calmStyle(next);
+const paintTransform = (_previous: StyleSpecification | undefined, next: StyleSpecification) => paintedStyle(calmStyle(next, false));
+const vectorTransform = (look: GlobeLook) => look === 'painted' ? paintTransform : transformStyle;
 // The street map with the imagery laid over it, fading out as you zoom in. Night also dims the
 // streets so arriving in a city doesn't flash bright.
 function hybridLabel(layer: StyleSpecification['layers'][number]) {
@@ -114,7 +120,7 @@ function hybridLabel(layer: StyleSpecification['layers'][number]) {
   return { ...next, paint: { ...next.paint, 'text-color': '#ffffff', 'text-halo-color': 'rgba(4, 12, 28, 0.85)', 'text-halo-width': 1.6, 'icon-opacity': 0.85 } } as unknown as typeof layer;
 }
 let streetStyle: Promise<StyleSpecification | null> | null = null;
-async function blendedStyle(look: Exclude<GlobeLook, 'map'>): Promise<StyleSpecification | null> {
+async function blendedStyle(look: ImageryLook): Promise<StyleSpecification | null> {
   if (OFFLINE_BASEMAP) return null;
   streetStyle ??= fetch(TILE_STYLE_URL).then(response => response.ok ? response.json() as Promise<StyleSpecification> : null).catch(() => { streetStyle = null; return null; });
   const loaded = await streetStyle;
@@ -131,10 +137,11 @@ async function blendedStyle(look: Exclude<GlobeLook, 'map'>): Promise<StyleSpeci
   return { ...base, sources, layers: [...below, ...dim, ...labels, raster] as StyleSpecification['layers'] };
 }
 function firstStyle(look: GlobeLook): StyleSpecification | string {
-  if (look === 'map') return OFFLINE_BASEMAP ? offlineStyle() : TILE_STYLE_URL;
+  if (vectorLook(look)) return OFFLINE_BASEMAP ? offlineStyle(false, look === 'painted') : TILE_STYLE_URL;
   return imageryStyle(look);
 }
 const lookSky: Record<GlobeLook, Record<string, string | number> | null> = {
+  painted: PAINTED_SKY,
   map: { 'sky-color': '#fff4d6', 'horizon-color': '#ffd98a', 'fog-color': '#ffe9b8', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 1, 'fog-ground-blend': 1, 'atmosphere-blend': 0.45 },
   night: { 'sky-color': '#03050c', 'horizon-color': '#1b2a5c', 'fog-color': '#0b1430', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.4, 'fog-ground-blend': 0.6, 'atmosphere-blend': 0.9 },
   satellite: { 'sky-color': '#0b0a2a', 'horizon-color': '#7cc8ff', 'fog-color': '#3a6fb8', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.55, 'fog-ground-blend': 0.8, 'atmosphere-blend': 1 },
@@ -183,7 +190,7 @@ export default function JourneyMap(props: Props) {
       setError('The globe needs WebGL. Please try a browser with hardware acceleration enabled.');
       return;
     }
-    { const first = firstStyle(latest.current.look ?? 'map'); if (typeof first === 'string') { ready.current = false; instance.setStyle(first, { transformStyle }); } }
+    { const first = firstStyle(latest.current.look ?? 'map'); if (typeof first === 'string') { ready.current = false; instance.setStyle(first, { transformStyle: vectorTransform(latest.current.look ?? 'map') }); } }
     instance.on('style.load', () => {
       if (!instance.getStyle().layers.length) return; // the empty placeholder before the street map arrives
       ready.current = true;
@@ -207,7 +214,7 @@ export default function JourneyMap(props: Props) {
         return;
       }
       // Basemap style or tiles failed before the globe was ready: swap to the offline basemap once.
-      if (!fallback.current && (!instance.isStyleLoaded() || !instance.getStyle().layers.length) && !event.error.message.includes('WebGL')) { fallback.current = true; ready.current = false; const look = latest.current.look ?? 'map'; instance.setStyle(look === 'map' ? offlineStyle() : imageryStyle(look)); return; }
+      if (!fallback.current && (!instance.isStyleLoaded() || !instance.getStyle().layers.length) && !event.error.message.includes('WebGL')) { fallback.current = true; ready.current = false; const look = latest.current.look ?? 'map'; instance.setStyle(vectorLook(look) ? offlineStyle(false, look === 'painted') : imageryStyle(look as ImageryLook)); return; }
       if (event.error.message.includes('WebGL')) setError('The globe needs WebGL. Please try a browser with hardware acceleration enabled.'); });
     const controller = new AbortController();
     fetch(WORLD_URL, { signal: controller.signal }).then(response => { if (!response.ok) throw new Error(); return response.json(); }).then((data: FeatureCollection) => { data.features.forEach(f => { f.properties = { ...f.properties, tint: tintIndex(String(f.properties?.['name'] ?? '')) }; }); setWorld(data); }).catch(() => { if (!controller.signal.aborted) setError('Country outlines couldn’t load. You can still search and log places.'); });
@@ -242,7 +249,7 @@ export default function JourneyMap(props: Props) {
     const before = ['seasons-fill', 'night-fill', 'visited-fill'].find(id => map.getLayer(id));
     map.addLayer({ id: 'world-tint', type: 'fill', source: 'world-tint', paint: {
       'fill-color': ['match', ['get', 'tint'], ...TINTS.flatMap((c, i) => [i, c]), TINTS[0]!] as never,
-      'fill-opacity': ['interpolate', ['linear'], ['zoom'], 2, dark(latest.current.look) ? 0 : 0.4, 5, dark(latest.current.look) ? 0 : 0.12, 7, 0] as never } }, before);
+      'fill-opacity': ['interpolate', ['linear'], ['zoom'], 2, dark(latest.current.look) ? 0 : latest.current.look === 'painted' ? 0.6 : 0.4, 5, dark(latest.current.look) ? 0 : latest.current.look === 'painted' ? 0.22 : 0.12, 7, 0] as never } }, before);
   }, [map, world, styleVersion]);
   // Animated dotted trail joining places in journey order (places arrive already ordered: by hand, or by date).
   useEffect(() => {
@@ -315,10 +322,10 @@ export default function JourneyMap(props: Props) {
     let live = true;
     if (shownLook.current !== null && shownLook.current !== look) {
       ready.current = false;
-      map.setStyle(look === 'map' ? (fallback.current ? offlineStyle() : TILE_STYLE_URL) : imageryStyle(look), { diff: false, transformStyle });
+      map.setStyle(vectorLook(look) ? (fallback.current ? offlineStyle(false, look === 'painted') : TILE_STYLE_URL) : imageryStyle(look as ImageryLook), { diff: false, transformStyle: vectorTransform(look) });
     }
     shownLook.current = look;
-    if (look !== 'map' && !fallback.current) void blendedStyle(look).then(style => { if (live && style && shownLook.current === look) { ready.current = false; map.setStyle(style, { diff: false }); } });
+    if (!vectorLook(look) && !fallback.current) void blendedStyle(look as ImageryLook).then(style => { if (live && style && shownLook.current === look) { ready.current = false; map.setStyle(style, { diff: false }); } });
     return () => { live = false; };
   }, [map, props.look]);
   // Seasons: tint each country by its approximate season in the chosen month.
@@ -359,6 +366,8 @@ export default function JourneyMap(props: Props) {
     const levelKey = `${props.country}|${props.region}|${props.places.length}`;
     const entering = levelKey !== lastLevel.current; lastLevel.current = levelKey;
     let order = 0;
+    const weatherFor = (coordinates: [number, number]) => props.weather?.[weatherKey(coordinates)];
+    const chip = (w: PlaceWeather | undefined) => w ? <span className={`weather-chip weather-${weatherKind(w.code)}`} title={weatherWords(w)} aria-label={weatherWords(w)}><i aria-hidden="true" className="weather-puff" /><span aria-hidden="true">{weatherIcon(w)}</span>{Math.round(w.temp)}°</span> : null;
     function add(coordinates: [number, number], content: React.ReactNode, className: string, anchor: 'bottom' | 'top' | 'left' | 'right' = 'bottom') {
       const element = document.createElement('div'); element.className = className;
       // Stagger only the first few, with gaps that shrink, so the group arrives as one wave.
@@ -370,20 +379,20 @@ export default function JourneyMap(props: Props) {
       const level = props.country ? 'region' : 'country';
       // Badges whose points sit close on screen (Goa, Karnataka and Kerala on a phone) hang on different sides of their point.
       const placed: { x: number; y: number; w: number; h: number }[] = [];
-      const phone = instance.getContainer().clientWidth < 768; const bw = phone ? 120 : 150; const bh = phone ? 44 : 60;
+      const phone = instance.getContainer().clientWidth < 768; const bw = (phone ? 120 : 150) + (props.weather ? 58 : 0); const bh = phone ? 44 : 60;
       const sides = { bottom: [-bw / 2, -bh], top: [-bw / 2, 0], left: [6, -bh / 2], right: [-bw - 6, -bh / 2] } as const;
       groupPlaces(props.places, level).forEach(group => add(group.coordinates,
-        <Button variant="journalIcon" className="globe-badge" aria-label={`Explore ${group.name}`} onClick={() => level === 'country' ? latest.current.onCountry(group.name) : latest.current.onRegion(group.name, group.country)}><span className="globe-badge-dot" /><span>{group.name}<small>{group.places.length} {group.places.length === 1 ? 'place' : 'places'}</small></span></Button>, 'globe-group-marker', (() => {
+        <Button variant="journalIcon" className="globe-badge" aria-label={`Explore ${group.name}`} onClick={() => level === 'country' ? latest.current.onCountry(group.name) : latest.current.onRegion(group.name, group.country)}><span className="globe-badge-dot" /><span>{group.name}<small>{group.places.length} {group.places.length === 1 ? 'place' : 'places'}</small></span>{chip(weatherFor(group.places[0]!.coordinates))}</Button>, 'globe-group-marker', (() => {
         const point = instance.project([group.coordinates[1], group.coordinates[0]]);
         const rect = (side: keyof typeof sides) => ({ x: point.x + sides[side][0], y: point.y + sides[side][1], w: bw, h: bh });
         const free = (box: { x: number; y: number; w: number; h: number }) => placed.every(o => box.x + box.w <= o.x || o.x + o.w <= box.x || box.y + box.h <= o.y || o.y + o.h <= box.y);
         const side = (['bottom', 'top', 'left', 'right'] as const).find(option => free(rect(option))) ?? 'bottom';
         placed.push(rect(side)); return side;
       })()));
-    } else props.places.forEach(place => add(place.coordinates, <Button variant="ghost" className="globe-pin-button" aria-label={`Open ${place.place}`} title={place.place} onClick={() => latest.current.onMemory(place)}><span className={`category-pin category-${place.category.toLowerCase().replace(' ', '-')}`}><CategoryIcon category={place.category} /></span>{props.places.length <= 12 && <span className="pin-label">{place.place}</span>}</Button>, `memory-marker ${props.active?.id === place.id ? 'is-active' : ''}`));
+    } else props.places.forEach(place => add(place.coordinates, <Button variant="ghost" className="globe-pin-button" aria-label={`Open ${place.place}`} title={place.place} onClick={() => latest.current.onMemory(place)}><span className={`category-pin category-${place.category.toLowerCase().replace(' ', '-')}`}><CategoryIcon category={place.category} /></span>{props.places.length <= 12 && <span className="pin-label">{place.place}</span>}{chip(weatherFor(place.coordinates))}</Button>, `memory-marker ${props.active?.id === place.id ? 'is-active' : ''}`));
     if (props.draft) add(props.draft.coordinates, <span className="category-pin draft-pin"><CategoryIcon category={props.draft.category} /></span>, 'draft-marker');
     return () => { markers.forEach(marker => marker.remove()); roots.forEach(root => root.unmount()); };
-  }, [map, props.places, props.country, props.region, props.active, props.draft, props.dropMode]);
+  }, [map, props.places, props.country, props.region, props.active, props.draft, props.dropMode, props.weather]);
   useEffect(() => {
     if (!map || !props.active) { traveler.current?.remove(); traveler.current = null; return; }
     const end = props.active.coordinates;
