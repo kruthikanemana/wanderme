@@ -6,7 +6,7 @@ Originally built in Lovable; this copy runs as a plain static single page app wi
 ## Run locally
 
 ```sh
-bun install        # or: npm install
+bun install        # not npm install, it crashes on this repo
 bun run dev        # http://localhost:5173
 bun run test       # vitest
 bun run build      # static output in dist/
