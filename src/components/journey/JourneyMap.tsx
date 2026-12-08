@@ -10,6 +10,7 @@ import type { Memory } from '@/data/journey';
 import type { MapFocus, PlaceDraft } from '@/data/places';
 import { groupPlaces } from '@/data/globe';
 import { nightPolygon, seasonAt } from '@/data/sky';
+import { arc } from '@/data/arc';
 import { Button } from '@/components/ui/button';
 import { travelerGroupSvg, travelerSvg } from './Traveler';
 import type { Look } from '@/data/looks';
@@ -54,11 +55,18 @@ function offlineStyle(night = false): StyleSpecification {
 // Night lights are our own tiles (NASA Earth at Night, public domain), cut to zoom 4 and served
 // from public/night, so they can't fail the way a remote tile server can.
 const NIGHT_TILES = `${import.meta.env.BASE_URL}night/{z}/{x}/{y}.jpg`;
-const imagery: Record<Exclude<GlobeLook, 'map'>, { tiles: string; maxzoom: number; fade: [number, number]; ocean: string; border: string; attribution: string; dim?: string }> = {
+// Satellite is Esri World Imagery (sharp to street level). If Esri's tiles fail, or
+// VITE_SATELLITE=eox is set, it drops back to EOX Sentinel-2 cloudless (free, CC BY 4.0, softer).
+type Imagery = { tiles: string; maxzoom: number; fade: [number, number]; ocean: string; border: string; attribution: string; dim?: string };
+const ESRI: Imagery = { tiles: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', maxzoom: 19, fade: [19, 20], ocean: '#0b2545', border: '#ffffff',
+  attribution: 'Imagery: <a href="https://www.esri.com">Esri</a>, Maxar, Earthstar Geographics, GIS User Community' };
+const EOX: Imagery = { tiles: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg', maxzoom: 15, fade: [14.5, 16.5], ocean: '#0b2545', border: '#ffffff',
+  attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless 2016 by EOX</a>, CC BY 4.0' };
+let satelliteFallback = import.meta.env['VITE_SATELLITE'] === 'eox';
+const imagery: Record<Exclude<GlobeLook, 'map'>, Imagery> = {
   night: { tiles: NIGHT_TILES, maxzoom: 4, fade: [5, 7], ocean: '#050914', border: '#6f7fa8', dim: '#0a1230',
     attribution: 'Night lights: <a href="https://earthobservatory.nasa.gov/features/NightLights">NASA Earth Observatory</a>' },
-  satellite: { tiles: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg', maxzoom: 15, fade: [14.5, 16.5], ocean: '#0b2545', border: '#ffffff',
-    attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless 2016 by EOX</a>, CC BY 4.0' },
+  get satellite() { return satelliteFallback ? EOX : ESRI; },
 };
 // MapLibre needs absolute tile URLs; new URL() would escape the {z}/{x}/{y} braces.
 const absolute = (tiles: string) => tiles.startsWith('/') ? `${window.location.origin}${tiles}` : tiles;
@@ -100,6 +108,11 @@ export function calmStyle(base: StyleSpecification, recolor = true): StyleSpecif
 const transformStyle = (_previous: StyleSpecification | undefined, next: StyleSpecification) => calmStyle(next);
 // The street map with the imagery laid over it, fading out as you zoom in. Night also dims the
 // streets so arriving in a city doesn't flash bright.
+function hybridLabel(layer: StyleSpecification['layers'][number]) {
+  const next = layer as unknown as { type: string; paint?: Record<string, unknown> };
+  if (next.type !== 'symbol') return layer;
+  return { ...next, paint: { ...next.paint, 'text-color': '#ffffff', 'text-halo-color': 'rgba(4, 12, 28, 0.85)', 'text-halo-width': 1.6, 'icon-opacity': 0.85 } } as unknown as typeof layer;
+}
 let streetStyle: Promise<StyleSpecification | null> | null = null;
 async function blendedStyle(look: Exclude<GlobeLook, 'map'>): Promise<StyleSpecification | null> {
   if (OFFLINE_BASEMAP) return null;
@@ -111,8 +124,11 @@ async function blendedStyle(look: Exclude<GlobeLook, 'map'>): Promise<StyleSpeci
   const firstLabel = base.layers.findIndex(layer => layer.type === 'symbol');
   const below = firstLabel < 0 ? base.layers : base.layers.slice(0, firstLabel); const labels = firstLabel < 0 ? [] : base.layers.slice(firstLabel);
   const dim = source.dim ? [{ id: 'look-dim', type: 'background', paint: { 'background-color': source.dim, 'background-opacity': ['interpolate', ['linear'], ['zoom'], source.fade[0], 0, source.fade[1], 0.42] } }] : [];
-  return { ...base, sources: { ...base.sources, imagery: { type: 'raster', tiles: [absolute(source.tiles)], tileSize: 256, maxzoom: source.maxzoom, attribution: source.attribution } },
-    layers: [...below, ...dim, ...labels, { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-opacity': imageryOpacity(source.fade), 'raster-fade-duration': 200 } }] as StyleSpecification['layers'] };
+  const sources = { ...base.sources, imagery: { type: 'raster' as const, tiles: [absolute(source.tiles)], tileSize: 256, maxzoom: source.maxzoom, attribution: source.attribution } };
+  const raster = { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-opacity': imageryOpacity(source.fade), 'raster-fade-duration': 200 } };
+  // Satellite is a hybrid: photo underneath, place names on top in white with a dark halo.
+  if (look === 'satellite') return { ...base, sources, layers: [...below, raster, ...labels.map(hybridLabel)] as StyleSpecification['layers'] };
+  return { ...base, sources, layers: [...below, ...dim, ...labels, raster] as StyleSpecification['layers'] };
 }
 function firstStyle(look: GlobeLook): StyleSpecification | string {
   if (look === 'map') return OFFLINE_BASEMAP ? offlineStyle() : TILE_STYLE_URL;
@@ -121,7 +137,7 @@ function firstStyle(look: GlobeLook): StyleSpecification | string {
 const lookSky: Record<GlobeLook, Record<string, string | number> | null> = {
   map: { 'sky-color': '#fff4d6', 'horizon-color': '#ffd98a', 'fog-color': '#ffe9b8', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 1, 'fog-ground-blend': 1, 'atmosphere-blend': 0.45 },
   night: { 'sky-color': '#03050c', 'horizon-color': '#1b2a5c', 'fog-color': '#0b1430', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.4, 'fog-ground-blend': 0.6, 'atmosphere-blend': 0.9 },
-  satellite: { 'sky-color': '#000814', 'horizon-color': '#5fa8e8', 'fog-color': '#1d3f6e', 'sky-horizon-blend': 0.45, 'horizon-fog-blend': 0.5, 'fog-ground-blend': 0.7, 'atmosphere-blend': 0.95 },
+  satellite: { 'sky-color': '#0b0a2a', 'horizon-color': '#7cc8ff', 'fog-color': '#3a6fb8', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.55, 'fog-ground-blend': 0.8, 'atmosphere-blend': 1 },
 };
 const dark = (look: GlobeLook | undefined) => look === 'night' || look === 'satellite';
 // Soft watercolour palette: each country gets one by name so neighbours rarely match and the
@@ -161,7 +177,7 @@ export default function JourneyMap(props: Props) {
       const look = latest.current.look ?? 'map'; const first = firstStyle(look);
       instance = new Map({ container: container.current, style: typeof first === 'string' ? { version: 8, sources: {}, layers: [] } : first,
       center: [85, 20], zoom: mobile ? 1.05 : 1.6, minZoom: mobile ? 0.95 : 1.5, maxZoom: 19, renderWorldCopies: false,
-      canvasContextAttributes: { antialias: true }, attributionControl: { compact: true } });
+      canvasContextAttributes: { antialias: true }, attributionControl: { compact: false } });
     } catch {
       // MapLibre throws synchronously when WebGL2 is unavailable; show the message instead of crashing the page.
       setError('The globe needs WebGL. Please try a browser with hardware acceleration enabled.');
@@ -182,7 +198,14 @@ export default function JourneyMap(props: Props) {
       const lat = event.lngLat.lat; const lng = ((event.lngLat.lng + 180) % 360 + 360) % 360 - 180;
       latest.current.onDrop({ name: '', location: '', country: '', coordinates: [lat, lng], category: 'Hidden Gem', zoom: Math.max(instance.getZoom(), 12) });
     });
+    let imageryErrors = 0;
     instance.on('error', event => {
+      // Esri tiles refused or unreachable: switch satellite to Sentinel-2 once, keep everything else.
+      if ((event as { sourceId?: string }).sourceId === 'imagery' && !satelliteFallback && latest.current.look === 'satellite' && ++imageryErrors >= 3) {
+        satelliteFallback = true; ready.current = false;
+        void blendedStyle('satellite').then(style => { ready.current = false; instance.setStyle(style ?? imageryStyle('satellite'), { diff: false }); });
+        return;
+      }
       // Basemap style or tiles failed before the globe was ready: swap to the offline basemap once.
       if (!fallback.current && (!instance.isStyleLoaded() || !instance.getStyle().layers.length) && !event.error.message.includes('WebGL')) { fallback.current = true; ready.current = false; const look = latest.current.look ?? 'map'; instance.setStyle(look === 'map' ? offlineStyle() : imageryStyle(look)); return; }
       if (event.error.message.includes('WebGL')) setError('The globe needs WebGL. Please try a browser with hardware acceleration enabled.'); });
@@ -197,8 +220,8 @@ export default function JourneyMap(props: Props) {
     if (!props.focus) { map.flyTo({ center: [85, 20], zoom: mobile ? 1.05 : 1.6, pitch: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: reduced ? 0 : 1200 }); return; }
     const focus = props.focus;
     const padding = mobile ? { top: 300, bottom: 210, left: 45, right: 45 } : { top: 180, bottom: 120, left: 160, right: props.active || props.draft ? 430 : 160 };
-    // Deeper levels tilt the camera so a state or city reads as a place you are arriving in, not a flat map.
-    const pitch = reduced ? 0 : focus.zoom >= 9 ? 35 : focus.zoom >= 5 ? 20 : 0;
+    // A state or a place tilts the camera to 45 degrees so it reads as somewhere you are arriving, not a flat map.
+    const pitch = reduced ? 0 : focus.zoom >= 5 ? 45 : 0;
     const easing = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
     if (focus.bounds && focus.bounds.length > 1) {
       const lngs = focus.bounds.map(point => point[1]); const lats = focus.bounds.map(point => point[0]);
@@ -224,14 +247,14 @@ export default function JourneyMap(props: Props) {
   // Animated dotted trail joining places in journey order (places arrive already ordered: by hand, or by date).
   useEffect(() => {
     if (!map || !ready.current) return;
-    const coordinates = props.places.map(place => [place.coordinates[1], place.coordinates[0]]);
-    const data = { type: 'FeatureCollection' as const, features: coordinates.length > 1 ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates } }] : [] };
+    const stops = props.places.map(place => place.coordinates);
+    const data = { type: 'FeatureCollection' as const, features: stops.slice(1).map((stop, i) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: arc(stops[i]!, stop) } })) };
     const source = map.getSource('route');
     if (source instanceof GeoJSONSource) source.setData(data);
     else {
       map.addSource('route', { type: 'geojson', data });
-      map.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': mapColor('--map-route'), 'line-width': 6, 'line-opacity': 0.18, 'line-blur': 3 } });
-      map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': mapColor('--map-route'), 'line-width': 2, 'line-dasharray': [0, 2, 2] } });
+      map.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': dark(latest.current.look) ? '#ffd27a' : mapColor('--map-route'), 'line-width': 7, 'line-opacity': dark(latest.current.look) ? 0.35 : 0.18, 'line-blur': 4 } });
+      map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': dark(latest.current.look) ? '#fff3d6' : mapColor('--map-route'), 'line-width': 2.2, 'line-dasharray': [0, 2, 2] } });
     }
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     // Marching-ants: cycle through dash offsets so the trail flows along the journey.

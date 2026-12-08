@@ -21,6 +21,7 @@ export function GlobeSky({ look }: { look: GlobeLook }) {
   </div>;
   return <div className={`globe-sky globe-sky-night globe-sky-${look}`} aria-hidden="true">
     <span className="sky-nebula" />
+    {look === 'satellite' && <span className="sky-halo" />}
     {stars.map((shadow, index) => <span key={index} className={`sky-stars sky-stars-${index + 1}`} style={{ boxShadow: shadow }} />)}
     <span className="sky-shooting" /><span className="sky-shooting sky-shooting-2" />
   </div>;

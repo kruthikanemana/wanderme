@@ -1337,3 +1337,54 @@ body:has(.wander-app) { overscroll-behavior: none; }
   }
   .welcome-postcard:hover { rotate: -1.5deg; translate: 0 -4px; transition: rotate 300ms var(--ease-out), translate 300ms var(--ease-out); }
 }
+
+/* ---- Satellite hybrid overhaul (2026-12-08) ---- */
+/* Twilight sky behind the satellite globe: deep indigo overhead warming to a violet-blue horizon,
+   with a soft blue halo that sits behind the Earth at world view. */
+.globe-sky-satellite { background:
+  radial-gradient(ellipse 120% 70% at 50% 115%, oklch(0.42 0.12 300 / 0.55), transparent 60%),
+  radial-gradient(ellipse at 50% 45%, oklch(0.24 0.07 270) 0%, oklch(0.13 0.05 275) 45%, oklch(0.07 0.025 270) 85%); }
+.sky-halo { position: absolute; left: 50%; top: 50%; width: min(78vmin, 760px); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  background: radial-gradient(circle, transparent 54%, rgb(124 200 255 / 0.32) 61%, rgb(124 200 255 / 0.1) 68%, transparent 74%); filter: blur(6px); }
+@media (prefers-reduced-motion: no-preference) { .sky-halo { animation: halo-breathe 7s ease-in-out infinite; } }
+@keyframes halo-breathe { 50% { opacity: 0.7; scale: 1.03; } }
+.globe-map.look-satellite { background: transparent; }
+
+/* Style pill: one floating segmented control at the bottom-left. */
+.style-pill { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4); }
+.style-pill-option { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--glass-text); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out); }
+.style-pill-option > span:first-child { font-size: 14px; line-height: 1; }
+.style-pill-option[aria-checked="true"] { background: var(--glass-active); color: var(--glass-active-text); box-shadow: 0 1px 6px rgb(0 0 0 / 0.18); }
+.style-pill-night .style-pill-text { display: none; }
+.style-pill-night { padding: 0 10px; }
+.style-pill-option:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+@media (max-width: 767px) {
+  .style-pill { flex-direction: column; border-radius: 24px; }
+  .style-pill-option { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .style-pill-text { display: none; }
+}
+
+/* Frosted glass: floating toolbars, breadcrumbs and the memory drawer let the globe show through. */
+.wander-app { --glass-bg: rgb(255 252 245 / 0.62); --glass-border: rgb(255 255 255 / 0.55); --glass-shadow: 0 10px 30px rgb(20 24 40 / 0.16), 0 1px 2px rgb(20 24 40 / 0.08); --glass-text: var(--foreground); --glass-active: var(--foreground); --glass-active-text: var(--background); }
+.wander-app.night-theme { --glass-bg: rgb(14 18 38 / 0.55); --glass-border: rgb(255 255 255 / 0.14); --glass-shadow: 0 12px 34px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.06); --glass-text: oklch(0.94 0.01 85); --glass-active: rgb(255 255 255 / 0.92); --glass-active-text: #0b1026; }
+.wander-app .logger-stats, .wander-app .globe-book-title, .wander-app .breadcrumbs, .wander-app .map-legend,
+.wander-app .desktop-memory-panel, .wander-app .mobile-memory-panel, .wander-app .places-sidebar,
+.wander-app .globe-layers > button, .wander-app .map-controls .journal-icon-button, .wander-app .zoom-group .journal-icon-button {
+  background: var(--glass-bg); border-color: var(--glass-border); box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4); }
+.wander-app.night-theme .logger-stats, .wander-app.night-theme .globe-book-title, .wander-app.night-theme .breadcrumbs, .wander-app.night-theme .map-legend,
+.wander-app.night-theme .desktop-memory-panel, .wander-app.night-theme .mobile-memory-panel, .wander-app.night-theme .places-sidebar { color: var(--glass-text); }
+@supports not (backdrop-filter: blur(1px)) { .wander-app { --glass-bg: var(--surface); } }
+
+/* Pulsing glow rings: badges and the active pin breathe so the eye finds them on busy imagery. */
+@media (prefers-reduced-motion: no-preference) {
+  .globe-badge { position: relative; }
+  .globe-badge::after, .memory-marker.is-active .category-pin::after { content: ''; position: absolute; inset: -3px; border-radius: inherit; pointer-events: none; animation: glow-ring 2.6s ease-out infinite; }
+  .memory-marker.is-active .category-pin { position: relative; }
+  @keyframes glow-ring { 0% { box-shadow: 0 0 0 0 rgb(255 210 122 / 0.6); } 70% { box-shadow: 0 0 0 12px rgb(255 210 122 / 0); } 100% { box-shadow: 0 0 0 0 rgb(255 210 122 / 0); } }
+}
+.journey-map.look-satellite .globe-badge-dot { background: #ffc46b; box-shadow: 0 0 0 4px rgb(255 196 107 / 0.25), 0 0 14px #ffc46b; }
+
+/* Credits stay visible (Esri, OpenStreetMap, OpenFreeMap) but small. */
+.journey-map .maplibregl-ctrl-attrib { font-size: 9px; background: var(--glass-bg); backdrop-filter: blur(8px); color: var(--glass-text); max-width: min(70vw, 560px); }
+.journey-map .maplibregl-ctrl-attrib a { color: inherit; }

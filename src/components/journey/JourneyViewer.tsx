@@ -1,7 +1,7 @@
 import { globeLooks, saveLook, savedLook, type GlobeLook } from '@/lib/globe-look';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ClientOnly, Link, useLocation, useNavigate, useSearch } from '@tanstack/react-router';
-import { ArrowUpDown, Camera, ChevronRight, Earth, Heart, Moon, SunMedium, Satellite, Map as MapIcon, Leaf, Users, CalendarDays, List, MapPin, Minus, Plus, RotateCcw, X, Check, LocateFixed, LoaderCircle, Share2, BookOpen, Sparkles, Search, BookmarkPlus } from 'lucide-react';
+import { ArrowUpDown, Camera, ChevronRight, Earth, Heart, SunMedium, Leaf, Users, CalendarDays, List, MapPin, Minus, Plus, RotateCcw, X, Check, LocateFixed, LoaderCircle, Share2, BookOpen, Sparkles, Search, BookmarkPlus } from 'lucide-react';
 import type { Map as GlobeMap } from 'maplibre-gl';
 import { Button } from '@/components/ui/button';
 import { MemoryPanel } from '@/components/journey/MemoryPanel';
@@ -32,7 +32,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { seasons } from '@/data/sky';
 import type { Look } from '@/data/looks';
 import { countdown, daysUntil, tripDates } from '@/data/personal';
-const lookLabels: Record<GlobeLook, string> = { map: 'Map', night: 'Night', satellite: 'Satellite' };
+const lookLabels: Record<GlobeLook, string> = { satellite: 'Satellite 3D', map: 'Warm Journal', night: 'Night' };
+const lookEmoji: Record<GlobeLook, string> = { satellite: '🛰', map: '🗺', night: '🌙' };
 // A message to show once the next book opens (navigating to another book remounts this view).
 let carriedNotice = { bookId: '', message: '', until: 0 };
 const localToday = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; };
@@ -71,9 +72,8 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
   const [copyUrl, setCopyUrl] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
   const [globeLook, setGlobeLook] = useState<GlobeLook>(() => typeof window === 'undefined' ? 'map' : savedLook());
-  const [lookOpen, setLookOpen] = useState(false);
   const nightTheme = globeLook !== 'map';
-  function pickLook(look: GlobeLook) { setGlobeLook(look); saveLook(look); setLookOpen(false); }
+  function pickLook(look: GlobeLook) { setGlobeLook(look); saveLook(look); }
   const [crewOpen, setCrewOpen] = useState(false);
   const [crewNames, setCrewNames] = useState('');
   const [crewDraft, setCrewDraft] = useState<(Look | null)[]>([]);
@@ -367,10 +367,9 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
     {copyUrl && <div className="share-link-fallback"><label htmlFor="share-link">{region ? `${region} recommendations link` : 'Map link'}</label><input id="share-link" aria-label="Recommendation link" readOnly value={copyUrl} onFocus={e => e.target.select()} /><Button variant="ghost" size="icon" aria-label="Close share link" onClick={() => setCopyUrl('')}><X /></Button></div>}
     <div className="globe-layers" aria-label="Globe layers">
       <Button variant="journalIcon" size="sm" aria-pressed={daylight} title="Shade where it is night right now" onClick={() => setDaylight(v => !v)}><SunMedium />Day &amp; night</Button>
-      <Button variant="journalIcon" size="sm" aria-expanded={lookOpen} aria-controls="globe-look-panel" title="Globe style: map, night or satellite" onClick={() => setLookOpen(v => !v)}>{globeLook === 'night' ? <Moon /> : globeLook === 'satellite' ? <Satellite /> : <MapIcon />}{lookLabels[globeLook]}</Button>
-      {lookOpen && <div id="globe-look-panel" className="look-panel" role="radiogroup" aria-label="Globe style">{globeLooks.map(look => <button key={look} type="button" role="radio" aria-checked={globeLook === look} className={`look-option look-option-${look}`} onClick={() => pickLook(look)}><i aria-hidden="true" /><span>{lookLabels[look]}</span></button>)}</div>}
       <Button variant="journalIcon" size="sm" aria-pressed={seasonMonth !== null} title="Show seasons around the world" onClick={() => setSeasonMonth(v => v === null ? defaultMonth : null)}><Leaf />Seasons</Button>
       {seasonMonth !== null && <div className="season-panel"><label className="sr-only" htmlFor="season-month">Month</label><select id="season-month" value={seasonMonth} onChange={event => setSeasonMonth(Number(event.target.value))}>{Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, i, 15)))}{planningBook?.tripStart && Number(planningBook.tripStart.slice(5, 7)) === i + 1 ? ' · your trip' : i === new Date().getMonth() ? ' · now' : ''}</option>)}</select><ul className="season-legend">{seasons.map(name => <li key={name}><i className={`season-swatch season-${name.split(' ')[0]!.toLowerCase()}`} />{name}</li>)}</ul><small>Approximate, by latitude. Monsoon timing follows South Asia.</small></div>}
+      <div className="style-pill" role="radiogroup" aria-label="Globe style">{globeLooks.map(look => <button key={look} type="button" role="radio" aria-checked={globeLook === look} aria-label={lookLabels[look]} title={lookLabels[look]} className={`style-pill-option style-pill-${look}`} onClick={() => pickLook(look)}><span aria-hidden="true">{lookEmoji[look]}</span><span className="style-pill-text">{lookLabels[look]}</span></button>)}</div>
     </div>
     <div className="map-controls" aria-label="Map controls"><Button variant="journalIcon" size="icon" title="Return to world view" aria-label="Return to world view" onClick={worldView}><RotateCcw /></Button><div className="zoom-group"><Button variant="journalIcon" size="icon" title="Zoom in" aria-label="Zoom in" onClick={() => map?.zoomIn()}><Plus /></Button><Button variant="journalIcon" size="icon" title="Zoom out" aria-label="Zoom out" onClick={() => map?.zoomOut()}><Minus /></Button></div></div>
     <div className="map-legend"><span><i className="legend-dot" />Places & memories</span><span><i className="legend-dot unvisited" />A world to explore</span></div>

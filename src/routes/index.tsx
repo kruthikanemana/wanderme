@@ -40,7 +40,7 @@ function Welcome() {
   // One light/dark switch for the whole app: dark is the night globe, light is the sunny map.
   const [look, setLook] = useState<GlobeLook>(() => typeof window === 'undefined' ? 'map' : savedLook());
   const dark = look !== 'map';
-  function toggleTheme() { const next: GlobeLook = dark ? 'map' : 'night'; setLook(next); saveLook(next); }
+  function toggleTheme() { const next: GlobeLook = dark ? 'map' : 'satellite'; setLook(next); saveLook(next); }
   // A postcard from the visitor's favourite region: their own photo, or a scene that fits it.
   const scene = useMemo(() => {
     const visited = library.books.filter(book => book.kind !== 'planning').flatMap(book => book.places);
