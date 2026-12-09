@@ -1097,6 +1097,7 @@ body:has(.wander-app) { overscroll-behavior: none; }
 .look-option-map i { background: radial-gradient(circle at 35% 35%, #f9d48b 0 18%, transparent 19%), radial-gradient(circle at 65% 60%, #b9dfa0 0 22%, transparent 23%), radial-gradient(circle at 30% 70%, #f6b8a4 0 14%, transparent 15%), #bfe0ea; }
 .look-option-night i { background: radial-gradient(1.5px 1.5px at 40% 40%, #ffd27a, transparent), radial-gradient(2px 2px at 60% 55%, #ffd27a, transparent), radial-gradient(1.5px 1.5px at 35% 62%, #ffc46b, transparent), radial-gradient(2px 2px at 68% 35%, #ffe2a8, transparent), radial-gradient(circle at 50% 50%, #142048, #050914 70%); }
 .look-option-satellite i { background: radial-gradient(circle at 38% 40%, #6d8b4a 0 20%, transparent 21%), radial-gradient(circle at 64% 58%, #a88d5c 0 18%, transparent 19%), radial-gradient(circle at 45% 70%, #4f7a3a 0 12%, transparent 13%), radial-gradient(circle at 50% 50%, #1d4e89, #0b2545 72%); }
+.look-option-painted i { background: radial-gradient(circle at 36% 38%, #e8c27a 0 18%, transparent 19%), radial-gradient(circle at 62% 60%, #9cc58a 0 20%, transparent 21%), radial-gradient(circle at 40% 72%, #e59a86 0 12%, transparent 13%), radial-gradient(circle at 50% 50%, #8fc3d6, #5e95b5 75%); }
 .look-option[aria-checked="true"] { border-color: var(--primary); background: color-mix(in oklab, var(--primary) 10%, transparent); }
 @media (max-width: 767px) { .look-panel { left: calc(100% + 6px); } .look-option { min-width: 56px; } .look-option i { width: 44px; height: 44px; } }
 .face-read-note { font-size: 12px; color: var(--muted-foreground); background: var(--accent); border-radius: 6px; padding: 8px 10px; margin: 0 0 8px; }
@@ -1443,4 +1444,232 @@ body:has(.wander-app) { overscroll-behavior: none; }
   .latest-caption { left: 16px; top: 12px; font-size: 11px; } .latest-caption b { font-size: 14px; }
   .has-latest-scene :is(h1, h2) { padding-right: 78px; }
   .uw-turtle { width: 70px; } .lt-palm { width: 80px; } .lt-sun { width: 60px; height: 60px; }
+}
+
+/* ---- Satellite hybrid overhaul (2026-12-08) ---- */
+/* Twilight sky behind the satellite globe: deep indigo overhead warming to a violet-blue horizon,
+   with a soft blue halo that sits behind the Earth at world view. */
+.globe-sky-satellite { background:
+  radial-gradient(ellipse 120% 70% at 50% 115%, oklch(0.42 0.12 300 / 0.55), transparent 60%),
+  radial-gradient(ellipse at 50% 45%, oklch(0.24 0.07 270) 0%, oklch(0.13 0.05 275) 45%, oklch(0.07 0.025 270) 85%); }
+.sky-halo { position: absolute; left: 50%; top: 50%; width: 86vmin; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  background: radial-gradient(circle, transparent 54%, rgb(124 200 255 / 0.32) 61%, rgb(124 200 255 / 0.1) 68%, transparent 74%); filter: blur(6px); }
+@media (prefers-reduced-motion: no-preference) { .sky-halo { animation: halo-breathe 7s ease-in-out infinite; } }
+@keyframes halo-breathe { 50% { opacity: 0.7; scale: 1.03; } }
+.globe-map.look-satellite { background: transparent; }
+
+/* Style pill: one floating segmented control at the bottom-left. */
+.style-pill { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4); }
+.style-pill-option { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--glass-text); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out); }
+.style-pill-option > span:first-child { font-size: 14px; line-height: 1; }
+.style-pill-option[aria-checked="true"] { background: var(--glass-active); color: var(--glass-active-text); box-shadow: 0 1px 6px rgb(0 0 0 / 0.18); }
+.style-pill-night .style-pill-text { display: none; }
+.style-pill-night { padding: 0 10px; }
+.style-pill-option:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+@media (max-width: 767px) {
+  .style-pill { flex-direction: column; border-radius: 24px; }
+  .style-pill-option { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .style-pill-text { display: none; }
+}
+
+/* Frosted glass: floating toolbars, breadcrumbs and the memory drawer let the globe show through. */
+.wander-app { --glass-bg: rgb(255 252 245 / 0.62); --glass-border: rgb(255 255 255 / 0.55); --glass-shadow: 0 10px 30px rgb(20 24 40 / 0.16), 0 1px 2px rgb(20 24 40 / 0.08); --glass-text: var(--foreground); --glass-active: var(--foreground); --glass-active-text: var(--background); }
+.wander-app.night-theme { --glass-bg: rgb(14 18 38 / 0.55); --glass-border: rgb(255 255 255 / 0.14); --glass-shadow: 0 12px 34px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.06); --glass-text: oklch(0.94 0.01 85); --glass-active: rgb(255 255 255 / 0.92); --glass-active-text: #0b1026; }
+.wander-app .logger-stats, .wander-app .globe-book-title, .wander-app .breadcrumbs, .wander-app .map-legend,
+.wander-app .desktop-memory-panel, .wander-app .mobile-memory-panel, .wander-app .places-sidebar,
+.wander-app .globe-layers > button, .wander-app .map-controls .journal-icon-button, .wander-app .zoom-group .journal-icon-button {
+  background: var(--glass-bg); border-color: var(--glass-border); box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4); }
+.wander-app.night-theme .logger-stats, .wander-app.night-theme .globe-book-title, .wander-app.night-theme .breadcrumbs, .wander-app.night-theme .map-legend,
+.wander-app.night-theme .desktop-memory-panel, .wander-app.night-theme .mobile-memory-panel, .wander-app.night-theme .places-sidebar { color: var(--glass-text); }
+@supports not (backdrop-filter: blur(1px)) { .wander-app { --glass-bg: var(--surface); } }
+
+/* Pulsing glow rings: badges and the active pin breathe so the eye finds them on busy imagery. */
+@media (prefers-reduced-motion: no-preference) {
+  .globe-badge { position: relative; }
+  .globe-badge::after, .memory-marker.is-active .category-pin::after { content: ''; position: absolute; inset: -3px; border-radius: inherit; pointer-events: none; animation: glow-ring 2.6s ease-out infinite; }
+  .memory-marker.is-active .category-pin { position: relative; }
+  @keyframes glow-ring { 0% { box-shadow: 0 0 0 0 rgb(255 210 122 / 0.6); } 70% { box-shadow: 0 0 0 12px rgb(255 210 122 / 0); } 100% { box-shadow: 0 0 0 0 rgb(255 210 122 / 0); } }
+}
+.journey-map.look-satellite .globe-badge-dot { background: #ffc46b; box-shadow: 0 0 0 4px rgb(255 196 107 / 0.25), 0 0 14px #ffc46b; }
+
+/* Credits stay visible (Esri, OpenStreetMap, OpenFreeMap) but small. */
+.journey-map .maplibregl-ctrl-attrib { font-size: 9px; background: var(--glass-bg); backdrop-filter: blur(8px); color: var(--glass-text); max-width: min(70vw, 560px); }
+.journey-map .maplibregl-ctrl-attrib a { color: inherit; }
+.wander-app.night-theme .logger-stats b { color: var(--glass-text); }
+.wander-app.night-theme .logger-stats { color: rgb(235 240 255 / 0.72); }
+.globe-sky:not(.is-world) .sky-halo { display: none; }
+@media (max-width: 767px) { .globe-layers, .globe-journal .globe-layers { bottom: calc(150px + env(safe-area-inset-bottom)); } }
+@media (min-width: 768px) { .sky-halo { width: 58vmin; } }
+
+/* ---- Painted look (storybook map, 2026-12-08) ---- */
+.globe-sky-painted { background: radial-gradient(ellipse at 50% 45%, #fbf4e4 0%, #f4e7cc 55%, #ead8b5 100%); }
+/* Cream clouds that frame the edges and drift slowly; each is a few overlapping soft circles. */
+.paper-cloud { position: absolute; width: 340px; height: 120px; border-radius: 999px; background: #fffaf0; opacity: 0.92; filter: blur(2px);
+  box-shadow: 60px -40px 0 10px #fffaf0, 150px -20px 0 18px #fffaf0, 230px 6px 0 4px #fffaf0, 0 0 40px 10px rgb(255 250 240 / 0.8), inset 0 -14px 24px rgb(214 190 150 / 0.35); }
+.paper-cloud-1 { left: -120px; top: 6%; } .paper-cloud-2 { right: -160px; top: 18%; scale: 1.2; }
+.paper-cloud-3 { left: -90px; bottom: 10%; scale: 1.3; } .paper-cloud-4 { right: -120px; bottom: 4%; } .paper-cloud-5 { left: 38%; top: -70px; scale: 0.9; }
+@media (prefers-reduced-motion: no-preference) {
+  .paper-cloud { animation: paper-drift 38s ease-in-out infinite alternate; }
+  .paper-cloud-2, .paper-cloud-4 { animation-duration: 46s; animation-direction: alternate-reverse; }
+  .paper-cloud-5 { animation-duration: 52s; }
+}
+@keyframes paper-drift { to { translate: 60px 8px; } }
+@media (max-width: 767px) { .paper-cloud { width: 220px; height: 80px; } .paper-cloud-5 { display: none; } }
+/* Paper grain and a soft vignette laid over the map, so flat vector colours read as paint on paper. */
+.journey-map.look-painted { background: transparent; }
+.journey-map.look-painted::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.35 0 0 0 0 0.22 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 50%, transparent 55%, rgb(150 110 60 / 0.18) 100%);
+  mix-blend-mode: multiply; opacity: 0.45; }
+.journey-map.look-painted .maplibregl-canvas { filter: saturate(1.08) contrast(0.97); }
+.journey-map.look-painted .globe-badge-dot { background: #d9774f; box-shadow: 0 0 0 4px rgb(217 119 79 / 0.2); }
+
+/* Live weather chip on badges and pins: emoji, temperature, and a cloud puff or rain when it's grey out. */
+.weather-chip { position: relative; display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; padding: 2px 7px 2px 5px; border-radius: 999px; font-size: 11px; font-weight: 650; color: #4a3426; background: rgb(255 248 232 / 0.92); box-shadow: 0 1px 4px rgb(80 50 20 / 0.18); white-space: nowrap; }
+.weather-chip > span { font-size: 12px; line-height: 1; }
+.globe-pin-button .weather-chip { position: absolute; left: calc(100% - 4px); top: -10px; margin: 0; }
+.weather-puff { display: none; position: absolute; left: -6px; top: -9px; width: 22px; height: 9px; border-radius: 999px; background: #fff; opacity: 0.9; box-shadow: 7px -4px 0 1px #fff, 13px 0 0 0 #fff; pointer-events: none; }
+.weather-cloudy .weather-puff, .weather-rain .weather-puff, .weather-drizzle .weather-puff, .weather-storm .weather-puff, .weather-fog .weather-puff { display: block; }
+.weather-rain .weather-puff, .weather-storm .weather-puff { background: #dfe5ec; box-shadow: 7px -4px 0 1px #dfe5ec, 13px 0 0 0 #dfe5ec; }
+.weather-rain::after, .weather-storm::after, .weather-drizzle::after { content: ''; position: absolute; left: 0; right: 30%; top: 100%; height: 10px; pointer-events: none;
+  background: repeating-linear-gradient(105deg, transparent 0 4px, rgb(90 130 170 / 0.55) 4px 5px); }
+@media (prefers-reduced-motion: no-preference) {
+  .weather-puff { animation: puff-drift 6s ease-in-out infinite alternate; }
+  .weather-rain::after, .weather-storm::after, .weather-drizzle::after { animation: rain-fall 0.6s linear infinite; }
+  .weather-clear > span { display: inline-block; animation: sun-spin 14s linear infinite; }
+}
+@keyframes puff-drift { to { translate: 6px 0; } }
+@keyframes rain-fall { from { background-position: 0 0; } to { background-position: -3px 10px; } }
+@keyframes sun-spin { to { rotate: 360deg; } }
+.night-theme .weather-chip { background: rgb(14 18 38 / 0.85); color: #f4ead6; }
+@media (max-width: 767px) {
+  .style-pill { flex-direction: row; border-radius: 999px; }
+  .style-pill:not(.is-open) .style-pill-option[aria-checked="false"] { display: none; }
+  .style-pill:not(.is-open) .style-pill-option[aria-checked="true"] { background: none; color: var(--glass-text); box-shadow: none; }
+  .style-pill.is-open { animation: pill-open 180ms var(--ease-out); transform-origin: left center; }
+}
+@keyframes pill-open { from { opacity: 0.4; scale: 0.9; } }
+/* Phone navigation (2026-12-07). One toolbar row under the search box, laid out as a flex row so
+   My Places, Invite, Share and Drop Pin can never sit on top of each other, with the World >
+   country > state trail on its own line below it. On larger screens the wrapper is invisible
+   and every piece keeps its own desktop position. */
+.journey-toolbar { display: contents; }
+@media (max-width: 767px) {
+  .globe-journal .journey-toolbar { position: absolute; z-index: 21; top: 122px; left: 15px; right: 15px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; pointer-events: none; }
+  .globe-journal .journey-toolbar > *, .globe-journal .journey-toolbar .logger-left-tools > * { pointer-events: auto; }
+  .globe-journal .journey-toolbar .logger-left-tools { display: contents; }
+  .globe-journal .journey-toolbar .region-tools { position: static; display: flex; gap: 8px; max-width: none; pointer-events: none; }
+  .globe-journal .journey-toolbar .region-tools > * { pointer-events: auto; }
+  .globe-journal .journey-toolbar .region-tools:empty { display: none; }
+  .globe-journal .journey-toolbar .drop-pin-toggle { position: static; margin-left: auto; height: 40px; }
+  .globe-journal .journey-toolbar::after { content: ''; order: 9; flex-basis: 100%; height: 0; margin-top: -8px; }
+  /* The trail is the only way back up a level, so it stays readable and easy to tap, even on the smallest phones. */
+  .globe-journal .journey-toolbar .logger-breadcrumb { display: flex; order: 10; max-width: 100%; width: max-content; margin-top: 0; overflow-x: auto; padding: 2px 4px; }
+  .globe-journal .journey-toolbar .logger-breadcrumb > svg { display: block; width: 12px; height: 12px; }
+  .globe-journal .journey-toolbar .logger-breadcrumb button { min-height: 36px; height: 36px; font-size: 12px; max-width: 120px; padding: 0 8px; flex-shrink: 0; }
+  .globe-journal .journey-toolbar .logger-breadcrumb button svg { width: 14px; height: 14px; }
+  .globe-journal .invite-button span { display: none; }
+  .globe-journal .invite-button, .globe-journal .share-region-button { width: 40px; min-width: 40px; height: 40px; padding: 0; justify-content: center; position: relative; }
+  .globe-journal .share-region-button span { display: none; }
+  .globe-journal .invite-button .plan-status { position: absolute; top: 4px; right: 4px; }
+  /* A state view adds a category bar at the bottom: lift the globe buttons above it. */
+  .globe-journal:has(.globe-category-filter) .globe-layers { bottom: calc(160px + env(safe-area-inset-bottom)); }
+  .globe-journal:has(.globe-category-filter) .map-controls { bottom: calc(160px + env(safe-area-inset-bottom)); }
+  .globe-category-filter button { width: 40px; height: 40px; }
+  /* Close buttons big enough for a thumb. */
+  .memory-close { width: 40px; height: 40px; }
+  .memory-edit { right: 62px; height: 40px; }
+  .dialog-close { top: 6px; right: 6px; padding: 12px; }
+}
+@media (max-width: 359px) {
+  /* Smallest phones: Drop Pin and My Places shrink so the row still fits on one line. */
+  .globe-journal .journey-toolbar .drop-pin-toggle { font-size: 0; gap: 0; width: 40px; padding: 0; }
+  .globe-journal .journey-toolbar .drop-pin-toggle svg { width: 18px; height: 18px; }
+  .globe-journal .journey-toolbar { gap: 6px; }
+}
+
+/* ---- Map screen hierarchy (2026-12-09): one main action, search + filter together, layers in one menu ---- */
+/* Search and its category filter sit side by side; the categories drop down under them on demand. */
+.search-cluster { display: flex; align-items: flex-start; gap: 8px; min-width: 0; width: 100%; }
+.search-cluster > .place-search, .search-cluster > .globe-book-title { flex: 1; min-width: 0; }
+.filter-anchor { position: relative; display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.filter-chip { height: 47px; gap: 7px; padding: 0 14px; font-size: 12px; border-radius: 7px; box-shadow: var(--shadow-floating); }
+.filter-chip.is-active { color: var(--primary); border-color: var(--primary); background: var(--journal-tint); }
+.filter-clear { width: 32px; height: 32px; }
+.globe-category-filter.is-dropdown { position: absolute; top: calc(100% + 8px); right: 0; left: auto; bottom: auto; transform: none; z-index: 45; flex-wrap: wrap; width: max-content; max-width: min(460px, calc(100vw - 32px)); box-shadow: var(--shadow-floating); }
+.globe-journal:has(.globe-book-title) .filter-chip { height: auto; align-self: stretch; }
+
+/* The one main action: bottom centre, big, with its three ways in. */
+.add-place { position: absolute; z-index: 30; left: 50%; bottom: 34px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.add-place-button { height: 54px; padding: 0 28px; gap: 10px; border-radius: 999px; font-size: 15px; font-weight: 650; box-shadow: 0 10px 28px color-mix(in oklch, var(--primary) 40%, transparent), 0 2px 6px rgb(0 0 0 / 0.12); }
+.add-place-button svg { width: 20px; height: 20px; }
+.add-place-menu { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-floating); min-width: 230px; }
+.add-place-menu > button { justify-content: flex-start; height: 44px; gap: 10px; font-size: 13px; box-shadow: none; }
+@media (prefers-reduced-motion: no-preference) { .add-place-menu { animation: menu-up 180ms var(--ease-out); transform-origin: bottom center; } }
+@keyframes menu-up { from { opacity: 0; translate: 0 8px; scale: 0.97; } }
+.wander-app:has(.add-place) .map-legend:not(.is-inline) { display: none; }
+
+/* Layers: one button, everything about how the globe looks inside it. */
+.globe-layers { gap: 8px; }
+.layers-button { position: relative; }
+.layers-dot { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--primary); }
+.layers-panel { position: absolute; left: 0; bottom: calc(100% + 8px); width: 300px; max-width: calc(100vw - 32px); display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-floating); z-index: 40; color: var(--foreground); }
+.layers-heading { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-foreground); font-weight: 650; }
+.look-panel.is-inline { position: static; padding: 0; box-shadow: none; background: none; justify-content: space-between; }
+.layer-toggle { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.layer-toggle svg { width: 16px; height: 16px; color: var(--muted-foreground); }
+.layer-toggle small { display: block; font-size: 10px; font-weight: 400; color: var(--muted-foreground); }
+.layer-toggle input { width: 36px; height: 20px; accent-color: var(--primary); }
+.season-panel.is-inline { box-shadow: none; padding: 8px 10px; }
+.map-legend.is-inline { position: static; transform: none; display: flex; gap: 14px; padding: 8px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; font-size: 11px; }
+.night-theme .layers-panel, .night-theme .add-place-menu { background: rgb(18 24 46); color: oklch(0.94 0.01 85); border-color: rgb(255 255 255 / 0.14); }
+.night-theme .layers-panel .look-option { color: inherit; }
+
+@media (max-width: 767px) {
+  .search-cluster { grid-column: 1 / -1; grid-row: 2; }
+  .search-cluster .place-search { grid-column: auto; grid-row: auto; }
+  .filter-chip { height: 46px; width: 46px; padding: 0; justify-content: center; }
+  .filter-chip span { display: none; }
+  .filter-chip.is-active { width: auto; padding: 0 10px; } .filter-chip.is-active span { display: inline; }
+  .globe-category-filter.is-dropdown { right: 0; gap: 4px; }
+  .add-place { bottom: calc(22px + env(safe-area-inset-bottom)); }
+  .add-place-button { height: 52px; }
+  /* Phones pinch to zoom: no zoom buttons, and the layers button stays a single round icon. */
+  .globe-journal .map-controls .zoom-group { display: none; }
+  .globe-journal .globe-layers { bottom: calc(26px + env(safe-area-inset-bottom)); }
+  .globe-journal .layers-panel { position: fixed; left: 12px; right: 12px; bottom: calc(86px + env(safe-area-inset-bottom)); width: auto; max-width: none; }
+}
+/* Must-dos: a short swipeable row of things to do at the trip's destination (plan form + plan view) */
+.must-do-strip { display: grid; gap: 8px; min-width: 0; }
+.must-do-heading { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.must-do-heading svg { color: var(--primary); }
+.must-do-heading small { margin-left: auto; font-size: 11px; color: var(--muted-foreground); }
+.must-do-row { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 2px 6px; margin: 0 -2px; list-style: none; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.must-do-card { flex: 0 0 min(220px, 72%); scroll-snap-align: start; display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; text-align: left; transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.must-do-card b { font-size: 14px; line-height: 1.25; }
+.must-do-card p { margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted-foreground); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.must-do-card.added { border-color: var(--primary); background: color-mix(in oklch, var(--primary) 7%, var(--card)); }
+.must-do-tag { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--muted); color: var(--foreground); }
+.must-do-tag.tag-surfing, .must-do-tag.tag-diving, .must-do-tag.tag-beach { background: color-mix(in oklch, #2b8ac4 16%, var(--card)); }
+.must-do-tag.tag-nature, .must-do-tag.tag-trek { background: color-mix(in oklch, #3d8b5a 16%, var(--card)); }
+.must-do-tag.tag-food, .must-do-tag.tag-markets { background: color-mix(in oklch, #d9822b 18%, var(--card)); }
+.must-do-add { margin-top: auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; border-radius: 8px; border: 1px solid var(--primary); color: var(--primary); background: transparent; font-size: 13px; font-weight: 600; cursor: pointer; transition: transform 120ms var(--ease-out), background-color 160ms var(--ease-out); }
+.must-do-add:active { transform: scale(0.97); }
+.must-do-card.added .must-do-add { background: var(--primary); color: var(--primary-foreground); }
+.must-do-add:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.must-do-loading { margin: 0; font-size: 12px; color: var(--muted-foreground); }
+.must-do-credit { margin: 0; font-size: 11px; color: var(--muted-foreground); }
+.must-do-credit a { text-decoration: underline; }
+.must-do-panel { position: absolute; z-index: 31; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(560px, calc(100% - 32px)); display: grid; gap: 6px; padding: 14px 14px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-floating); }
+.must-do-panel .must-do-heading { padding-right: 34px; }
+.must-do-panel .must-do-heading small { margin-left: 0; }
+.must-do-panel .empty-book-close { position: absolute; top: 6px; right: 6px; }
+.must-do-or { font-size: 12px; color: var(--muted-foreground); }
+@media (prefers-reduced-motion: no-preference) { .must-do-panel { animation: must-do-in 320ms var(--ease-out) both; } }
+@keyframes must-do-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+@media (max-width: 767px) {
+  .must-do-panel { bottom: 12px; width: calc(100% - 24px); padding: 12px 10px 10px 12px; }
+  .must-do-card { flex-basis: 74%; }
+  .must-do-or { display: none; }
 }
