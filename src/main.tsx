@@ -19,3 +19,9 @@ createRoot(root).render(
     <RouterProvider router={router} />
   </StrictMode>,
 );
+
+// Comment toolbar for coding agents: local dev and Vercel previews only. In production
+// __AGENT_TOOLS__ is false, so this branch and its chunk are dropped from the build.
+if (__AGENT_TOOLS__) {
+  void import("./agent-comments/AgentComments").then((m) => m.mountAgentComments());
+}

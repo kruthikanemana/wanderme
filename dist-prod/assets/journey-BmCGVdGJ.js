@@ -1,0 +1,1 @@
+import{a as e}from"./index-GaoM18hM.js";var t=e;export{t as component};
