@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_TRANSCRIPT, type ExtractedTrip } from '../src/data/voice-schema';
+import { MAX_TRANSCRIPT, type ExtractedTrip } from '../src/data/voice-schema.js';
 
 // Turns a traveler's spoken story into journey-book pages.
 // Runs on the server only (Vercel function in production, Vite middleware in dev), so the
