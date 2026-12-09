@@ -1516,7 +1516,8 @@ body:has(.wander-app) { overscroll-behavior: none; }
 .layer-toggle input { width: 36px; height: 20px; accent-color: var(--primary); }
 .season-panel.is-inline { box-shadow: none; padding: 8px 10px; }
 .map-legend.is-inline { position: static; transform: none; display: flex; gap: 14px; padding: 8px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; font-size: 11px; }
-.night-theme .layers-panel, .night-theme .add-place-menu { background: rgb(18 24 46 / 0.94); color: oklch(0.94 0.01 85); border-color: rgb(255 255 255 / 0.14); }
+.night-theme .layers-panel, .night-theme .add-place-menu { background: rgb(18 24 46); color: oklch(0.94 0.01 85); border-color: rgb(255 255 255 / 0.14); }
+.night-theme .layers-panel .look-option { color: inherit; }
 
 @media (max-width: 767px) {
   .search-cluster { grid-column: 1 / -1; grid-row: 2; }
