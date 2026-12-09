@@ -20,6 +20,9 @@ import { countdown, personalSummary, tripDates } from '@/data/personal';
 import { useProfile } from '@/hooks/use-profile';
 import { CategoryIcon } from '@/components/journey/CategoryIcon';
 import type { Category, Memory } from '@/data/journey';
+import { LandingCustomizer } from '@/components/journey/LandingCustomizer';
+import { useLandingStyle } from '@/hooks/use-landing-style';
+import '@/landing-themes.css';
 export const Route = createFileRoute('/')({
   validateSearch: (search: Record<string, unknown>) => ({ region: typeof search['region'] === 'string' ? search['region'] : '' }),
   head: () => ({ meta: [
@@ -63,6 +66,11 @@ function Welcome() {
   const me = useMemo(() => personalSummary(library.books, new Date(), profile?.name ?? ''), [library.books, profile]);
   // First visit: ask for a name before anything else.
   const askName = profileLoaded && library.loaded && !profile && !library.books.length;
+  const landing = useLandingStyle(); const pageStyle = landing.style;
+  // The latest-trip scene is the default background; a background picked in the landing customizer wins.
+  const heroScene = pageStyle.hero === 'journal' ? latest.scene : null;
+  const featured = library.books.find(book => book.id === pageStyle.featuredBookId) ?? null;
+  const showcase = featured ?? me?.latest ?? null;
   if (region) return <Navigate to="/journey" search={{ region, country: '', mode: 'creator', book: '', action: '' }} hash={hash} replace />;
   function openBook(mode: string, book = '', action = '') { void navigate({ to: '/journey', search: { region: '', country: '', mode, book, action } }); }
   function openSaved(id: string) { void navigate({ to: '/journey/$bookId', params: { bookId: id }, search: { region: '', country: '', mode: 'creator', book: '', action: '' } }); }
@@ -79,9 +87,9 @@ function Welcome() {
   // A dotted flight route across the hero, with a little plane flying it.
   const flight = <svg className="flight-path" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path id="flight-line" d="M-40 330 C 220 120, 520 380, 760 170 S 1120 60, 1260 120" />
     <g className="flight-plane"><path d="M14 0 L-8 -9 L-4 0 L-8 9 Z M-2 -1 L-10 -14 L-6 -14 L4 -1 Z M-2 1 L-10 14 L-6 14 L4 1 Z" /><animateMotion dur={still ? '0.01s' : '18s'} begin="0s" fill="freeze" repeatCount={still ? '1' : 'indefinite'} keyPoints={still ? '0;0.62' : '0;1'} keyTimes="0;1" calcMode="linear" rotate="auto"><mpath href="#flight-line" /></animateMotion></g></svg>;
-  return <main className={`welcome-page ${dark ? 'theme-night' : 'theme-day'}`}>
+  return <main className={`welcome-page ${dark ? 'theme-night' : 'theme-day'}`} data-landing-theme={pageStyle.theme} data-landing-font={pageStyle.font} data-landing-hero={pageStyle.hero}>
     <GlobeSky look={dark ? 'night' : 'map'} />
-    <header className="welcome-nav"><div className="brand"><MapPin /><span className="brand-word">WanderMe<span className="text-primary">.</span></span></div><span className="welcome-nav-note">{me?.name ? `${me.name}’s little world` : 'Your travel journal on a globe'}</span><Button variant="ghost" size="icon" className="theme-toggle" aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} title={dark ? 'Light theme' : 'Dark theme'} onClick={toggleTheme}>{dark ? <Sun /> : <Moon />}</Button>{!askName && <Button variant="ghost" onClick={() => openBook('sample')}>See the sample <ArrowRight /></Button>}</header>
+    <header className="welcome-nav"><div className="brand"><MapPin /><span className="brand-word">WanderMe<span className="text-primary">.</span></span></div><span className="welcome-nav-note">{me?.name ? `${me.name}’s little world` : 'Your travel journal on a globe'}</span><Button variant="ghost" size="icon" className="theme-toggle" aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} title={dark ? 'Light theme' : 'Dark theme'} onClick={toggleTheme}>{dark ? <Sun /> : <Moon />}</Button>{!askName && <LandingCustomizer style={pageStyle} books={library.books} onApply={landing.save} onReset={landing.reset} />}{!askName && <Button variant="ghost" onClick={() => openBook('sample')}>See the sample <ArrowRight /></Button>}</header>
     {askName ? <section className="welcome-hero name-hero">
       {flight}
       <TripScene place={null} kind="beach" eyebrow={`${sampleScene.location.toUpperCase()} · ${sampleScene.place.toUpperCase()}`} caption="Been to Goa? Your own beach shows up here." />
@@ -100,28 +108,28 @@ function Welcome() {
         {nameError && <p className="log-error" role="alert">{nameError}</p>}
         <button type="button" className="name-skip" onClick={() => openBook('sample')}>Just looking? Open the sample journey</button>
       </form>
-    </section> : me ? <section className={`welcome-hero personal-hero ${latest.scene ? `has-latest-scene latest-${latest.scene}` : ''}`}>
-      {latest.scene && <LatestTripScene places={latest.visited} looks={me.looks} />}
-      {!latest.scene && flight}
+    </section> : me ? <section className={`welcome-hero personal-hero ${heroScene ? `has-latest-scene latest-${heroScene}` : ''}`}>
+      {heroScene ? <LatestTripScene places={latest.visited} looks={me.looks} /> : <>{flight}<div className="landing-hero-fx" aria-hidden="true" /></>}
       <div className="personal-hero-copy">
-        <p className="welcome-eyebrow"><span /> {library.books.length ? 'WELCOME BACK' : 'WELCOME'}</p>
-        <h1>{me.name ? <>Hi, {me.name}<span className="text-primary">.</span></> : <>Your little world<span className="text-primary">.</span></>}</h1>
+        <p className="welcome-eyebrow"><span /> {[pageStyle.headline && me.name ? `Hi, ${me.name}` : featured ? '' : library.books.length ? 'Welcome back' : 'Welcome', featured ? `Featuring ${featured.name}` : ''].filter(Boolean).join(' · ').toUpperCase()}</p>
+        <h1>{pageStyle.headline ? pageStyle.headline : me.name ? <>Hi, {me.name}<span className="text-primary">.</span></> : <>Your little world<span className="text-primary">.</span></>}</h1>
         <h2>{me.visitedPlaces ? <>{me.visitedPlaces} {me.visitedPlaces === 1 ? 'place' : 'places'} across <em>{me.visitedCountries} {me.visitedCountries === 1 ? 'country' : 'countries'}</em>.</> : <>Your first <em>stamp</em> is waiting.</>}</h2>
         {me.visitedPlaces > 0 ? <dl className="personal-stats">
           <div><dt>Of the world</dt><dd>{me.worldShare}%</dd><small>{me.visitedCountries} of 195 countries</small></div>
           {me.topRegion && <div><dt>Most loved</dt><dd>{me.topRegion}</dd><small>{me.topRegionCount} {me.topRegionCount === 1 ? 'place' : 'places'}</small></div>}
           {me.categoryCounts[0] && <div><dt>You collect</dt><dd className="personal-category"><CategoryIcon category={me.categoryCounts[0][0] as Category} />{me.categoryCounts[0][0]}</dd><small>{me.categoryCounts.map(([name, count]) => `${count} ${name.toLowerCase()}`).join(' · ')}</small></div>}
         </dl> : <p className="welcome-subtitle">Start with a country you’ve been to. You can narrow it down to states, cities and the cafes you loved.</p>}
+        {pageStyle.tagline && <p className="welcome-subtitle landing-tagline">{pageStyle.tagline}</p>}
         {me.countryNames.length > 0 && <p className="personal-countries">{me.countryNames.join(' · ')}</p>}
         <div className="welcome-actions">
-          {me.latest ? <Button variant="journal" onClick={() => openSaved(me.latest!.id)}><BookOpen />Continue {me.latest.name}<ArrowRight /></Button> : <Button variant="journal" onClick={() => setOnboarding('visited')}><Stamp />Start my journey book<ArrowRight /></Button>}
+          {showcase ? <Button variant="journal" onClick={() => openSaved(showcase.id)}><BookOpen />{featured ? 'Open' : 'Continue'} {showcase.name}<ArrowRight /></Button> : <Button variant="journal" onClick={() => setOnboarding('visited')}><Stamp />Start my journey book<ArrowRight /></Button>}
         </div>
       </div>
       <div className="hero-stage">
       <LandingGlobe theme={dark ? 'dark' : 'light'} stops={globe.stops} focusStops={globe.own} label={globe.own ? 'A globe drawing your trips in the order you went' : 'A globe turning to where you are, with a sample trip drawing across it'} />
-      {!latest.scene && scene.own && scene.place && <TripScene place={scene.place} kind={scene.kind} eyebrow={(scene.place.region || scene.place.location || scene.place.country).toUpperCase()} caption={scene.place.photo ? `${scene.place.place}, from your book` : `${scene.place.place} · ${scene.place.region || scene.place.location}`} />}
+      {!heroScene && scene.own && scene.place && <TripScene place={scene.place} kind={scene.kind} eyebrow={(scene.place.region || scene.place.location || scene.place.country).toUpperCase()} caption={scene.place.photo ? `${scene.place.place}, from your book` : `${scene.place.place} · ${scene.place.region || scene.place.location}`} />}
       <aside className="personal-card" aria-label="Your traveler">
-        {!latest.scene && <span className="personal-avatar"><TravelerGroup looks={me.looks} /></span>}
+        {!heroScene && <span className="personal-avatar"><TravelerGroup looks={me.looks} /></span>}
         {me.travelers.length > 1 && <p className="personal-crew"><Users size={13} />{me.travelers.join(', ')}</p>}
         {me.nextTrip ? <button type="button" className="next-trip" onClick={() => openSaved(me.nextTrip!.id)}>
           <small>NEXT TRIP · {countdown(me.daysToNextTrip).toUpperCase()}</small>
@@ -133,7 +141,8 @@ function Welcome() {
       </div>
     </section> : <section className="welcome-hero">
       <img className="welcome-hero-image" src={journal} alt="An open travel journal with beach photographs, sketches and a seashell" />
-      <div className="welcome-hero-copy"><p className="welcome-eyebrow"><span /> FOR THE PLACES THAT STAY WITH YOU</p><h1>WanderMe<span className="text-primary">.</span></h1><h2>Your travels,<br />mapped like a <em>story.</em></h2><p className="welcome-subtitle">Favorite cafes. Barefoot beaches. Beautiful wrong turns.<br className="desktop-break" /> Collect your little discoveries, and share them with friends.</p><div className="welcome-actions"><Button variant="journal" onClick={() => openBook('sample')}><BookOpen />Open Journey Book<ArrowRight /></Button><Button variant="journalIcon" onClick={() => setOnboarding('visited')}><Plus />Start your own</Button></div><p className="welcome-small"><Heart /> A little curiosity is all you need.</p></div>
+      <div className="landing-hero-fx" aria-hidden="true" />
+      <div className="welcome-hero-copy"><p className="welcome-eyebrow"><span /> FOR THE PLACES THAT STAY WITH YOU</p><h1>WanderMe<span className="text-primary">.</span></h1><h2>{pageStyle.headline || <>Your travels,<br />mapped like a <em>story.</em></>}</h2><p className="welcome-subtitle">{pageStyle.tagline || <>Favorite cafes. Barefoot beaches. Beautiful wrong turns.<br className="desktop-break" /> Collect your little discoveries, and share them with friends.</>}</p><div className="welcome-actions"><Button variant="journal" onClick={() => openBook('sample')}><BookOpen />Open Journey Book<ArrowRight /></Button><Button variant="journalIcon" onClick={() => setOnboarding('visited')}><Plus />Start your own</Button></div><p className="welcome-small"><Heart /> A little curiosity is all you need.</p></div>
       <div className="welcome-book-signature"><Traveler /><span>One little traveler.<br /><em>A whole world of stories.</em></span></div>
     </section>}
     {!askName && <BookLibrary books={library.books} loaded={library.loaded} error={library.error} update={library.update} onCreate={kind => setOnboarding(kind)} />}
