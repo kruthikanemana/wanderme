@@ -1337,3 +1337,110 @@ body:has(.wander-app) { overscroll-behavior: none; }
   }
   .welcome-postcard:hover { rotate: -1.5deg; translate: 0 -4px; transition: rotate 300ms var(--ease-out), translate 300ms var(--ease-out); }
 }
+
+/* ---- Welcome back, dressed as your latest trip (2026-12-09) ---- */
+.has-latest-scene { isolation: isolate; }
+.has-latest-scene > :not(.latest-scene) { position: relative; z-index: 1; }
+.latest-scene { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.latest-scene-art { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent); mask-image: linear-gradient(to bottom, #000 82%, transparent); }
+.latest-scene svg { position: absolute; }
+/* Your traveler stands in the scene, in the space that used to be empty under the copy. */
+.latest-traveler { position: absolute; z-index: 2; left: 34%; bottom: 4%; width: 116px; height: 170px; pointer-events: none; isolation: isolate; }
+.latest-traveler .traveler-group { display: block; width: 100%; height: 100%; }
+.latest-traveler .traveler-group svg { width: 100%; height: 100%; }
+.latest-caption { position: absolute; z-index: 2; left: 7%; top: 18px; display: grid; gap: 1px; padding: 8px 14px; border-radius: 12px; background: rgb(255 255 255 / 0.72); backdrop-filter: blur(8px); color: #1f2a2e; font-size: 12px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); }
+.latest-caption small { font-size: 9px; letter-spacing: 0.12em; font-weight: 700; color: var(--primary); }
+.latest-caption b { font-family: var(--font-display, serif); font-size: 16px; }
+.has-latest-scene .welcome-eyebrow { margin-top: 56px; }
+
+/* Under water */
+.welcome-page .welcome-hero.latest-underwater, .latest-underwater { background: linear-gradient(180deg, #2bb3c8 0%, #13809f 35%, #0b4f74 75%, #08364f 100%); --foreground: #f2fbff; --muted-foreground: rgb(214 240 250 / 0.85); color: var(--foreground); }
+.latest-underwater h1, .latest-underwater h2, .latest-underwater .welcome-eyebrow, .latest-underwater .personal-countries { color: #f2fbff; }
+.latest-underwater .personal-stats > div { background: rgb(8 54 79 / 0.45); border-color: rgb(255 255 255 / 0.18); backdrop-filter: blur(10px); color: #f2fbff; }
+.latest-underwater .personal-stats small { color: rgb(214 240 250 / 0.8); }
+.latest-underwater .personal-card { background: rgb(8 54 79 / 0.5); border-color: rgb(255 255 255 / 0.18); color: #f2fbff; backdrop-filter: blur(10px); }
+.uw-rays { position: absolute; inset: -10% 0 auto; height: 80%; background: repeating-linear-gradient(100deg, rgb(255 255 255 / 0.10) 0 40px, transparent 40px 120px); -webkit-mask-image: linear-gradient(to bottom, #000, transparent); mask-image: linear-gradient(to bottom, #000, transparent); }
+.uw-school { position: absolute; display: grid; grid-template-columns: repeat(3, 34px); gap: 6px 10px; }
+.uw-school-1 { top: 5%; left: 0; } .uw-school-2 { top: 84%; left: 0; scale: 0.8; }
+.uw-school .f1, .uw-school .f4 { translate: 14px 8px; } .uw-school .f2, .uw-school .f5 { translate: -6px -4px; }
+.uw-fish { position: relative !important; width: 34px; height: 17px; }
+.uw-solo { position: absolute !important; top: 40%; right: 18%; width: 54px; height: 27px; scale: -1 1; }
+.uw-turtle { width: 110px; top: 16%; left: 48%; }
+.uw-floor { left: 0; bottom: 0; width: 100%; height: 26%; }
+.uw-bubbles { position: absolute; inset: 0; }
+.uw-bubbles i { position: absolute; bottom: -20px; width: var(--s); height: var(--s); border-radius: 50%; border: 1.5px solid rgb(255 255 255 / 0.6); background: rgb(255 255 255 / 0.12); }
+/* Scuba kit on your traveler: tank on the back, mask over the eyes, a bubble trail. */
+.latest-traveler.is-diving { rotate: -12deg; }
+.dive-tank { position: absolute; left: 6%; top: 34%; width: 22%; height: 40%; border-radius: 999px; background: linear-gradient(90deg, #f2c94c, #d9a72a); z-index: -1; }
+.dive-mask { position: absolute; left: 29%; top: 27%; width: 42%; height: 12%; border-radius: 40% 40% 45% 45%; background: rgb(150 225 255 / 0.55); border: 4px solid #1d3b4f; box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.5); }
+.dive-bubbles { position: absolute; left: 62%; top: 0; }
+.dive-bubbles i { position: absolute; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / 0.8); }
+.dive-bubbles i:nth-child(2) { left: 8px; top: -18px; width: 7px; height: 7px; } .dive-bubbles i:nth-child(3) { left: -4px; top: -34px; width: 12px; height: 12px; }
+
+.latest-underwater .next-trip { background: rgb(8 54 79 / 0.55); border-color: rgb(255 255 255 / 0.45); color: #f2fbff; backdrop-filter: blur(10px); }
+.latest-underwater .next-trip span { color: rgb(214 240 250 / 0.85); }
+.latest-underwater .next-trip small { color: #ffb48a; }
+
+/* Beach / mountain / city */
+.welcome-page .welcome-hero.latest-beach, .latest-beach { background: linear-gradient(180deg, #9fdcf2 0%, #d6f0f6 55%, #fbefd6 100%); }
+.lt-sun { position: absolute; right: 12%; top: 10%; width: 90px; height: 90px; border-radius: 50%; background: #ffd25e; box-shadow: 0 0 60px 24px rgb(255 210 94 / 0.55); }
+.lt-sea { left: 0; bottom: 0; width: 100%; height: 42%; }
+.lt-palm { left: 2%; bottom: 4%; width: 130px; }
+.welcome-page .welcome-hero.latest-mountain, .latest-mountain { background: linear-gradient(180deg, #bfd8f0 0%, #e6eef6 60%, #f4f1ea 100%); }
+.lt-peaks { left: 0; bottom: 0; width: 100%; height: 55%; }
+.welcome-page .welcome-hero.latest-city, .latest-city { background: linear-gradient(180deg, #f8d6b8 0%, #f4e6da 60%, #f6efe6 100%); }
+.lt-city { left: 0; bottom: 0; width: 100%; height: 45%; opacity: 0.85; }
+.lt-windows { opacity: 0; }
+/* Weather on top */
+.latest-scene.is-night .lt-city g:first-child { fill: #424c78; }
+.latest-scene.is-night .lt-clouds i { background: #5a6488; box-shadow: 50px -26px 0 6px #5a6488, 120px -8px 0 0 #5a6488; }
+.latest-scene.is-night .lt-windows { opacity: 1; }
+.latest-scene.is-night .lt-sun { background: #f4f1de; box-shadow: 0 0 40px 10px rgb(244 241 222 / 0.4); }
+.lt-night { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, #0f1733 0%, #1f2a52 55%, #3a3f63 100%); }
+.latest-scene.is-night .latest-scene-art { isolation: isolate; }
+.has-latest-scene:has(.is-night):not(.latest-underwater) :is(h1, h2, .welcome-eyebrow, .personal-countries) { color: #fbf6ec; }
+.lt-clouds i { position: absolute; width: 220px; height: 60px; border-radius: 999px; background: rgb(255 255 255 / 0.9); box-shadow: 50px -26px 0 6px rgb(255 255 255 / 0.9), 120px -8px 0 0 rgb(255 255 255 / 0.9); }
+.wx-rain .lt-clouds i, .wx-storm .lt-clouds i, .wx-drizzle .lt-clouds i { background: #c9d2dc; box-shadow: 50px -26px 0 6px #c9d2dc, 120px -8px 0 0 #c9d2dc; }
+.lt-clouds i:nth-child(1) { top: 8%; left: 18%; } .lt-clouds i:nth-child(2) { top: 16%; left: 55%; scale: 0.8; } .lt-clouds i:nth-child(3) { top: 4%; left: 82%; scale: 0.6; }
+.wx-rain .lt-sun, .wx-storm .lt-sun, .wx-cloudy .lt-sun, .wx-snow .lt-sun, .wx-drizzle .lt-sun { opacity: 0.25; }
+.lt-rain, .lt-snow, .lt-fog { position: absolute; inset: 0; }
+.lt-rain { background: repeating-linear-gradient(105deg, transparent 0 34px, rgb(150 175 210 / 0.28) 34px 35px); background-size: 100% 60px; }
+.lt-snow { background-image: radial-gradient(3px 3px at 20px 30px, #fff 50%, transparent 51%), radial-gradient(2px 2px at 80px 70px, #fff 50%, transparent 51%), radial-gradient(4px 4px at 130px 20px, #fff 50%, transparent 51%); background-size: 160px 110px; }
+.lt-fog { background: linear-gradient(180deg, transparent 20%, rgb(255 255 255 / 0.65) 70%); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .uw-school-1 { animation: swim 26s linear infinite; } .uw-school-2 { animation: swim 34s linear -12s infinite; }
+  .uw-solo { animation: swim-back 30s linear -6s infinite; }
+  .uw-turtle { animation: turtle 40s linear infinite; }
+  .uw-fish { animation: wiggle 0.9s ease-in-out infinite alternate; }
+  .uw-bubbles i { animation: bubble 8s linear infinite; }
+  .uw-rays { animation: rays 9s ease-in-out infinite alternate; }
+  .uw-weed { animation: sway 5s ease-in-out infinite alternate; transform-origin: 50% 100%; transform-box: fill-box; }
+  .latest-traveler.is-diving { animation: float 6s ease-in-out infinite alternate; }
+  .dive-bubbles i { animation: bubble-short 2.6s ease-in infinite; } .dive-bubbles i:nth-child(2) { animation-delay: 0.8s; } .dive-bubbles i:nth-child(3) { animation-delay: 1.6s; }
+  .lt-waves { animation: waves 6s linear infinite; }
+  .lt-fronds { animation: sway 4s ease-in-out infinite alternate; transform-origin: 80px 80px; }
+  .lt-clouds i { animation: drift 60s linear infinite alternate; }
+  .lt-rain { animation: rain 0.5s linear infinite; }
+  .lt-snow { animation: snow 9s linear infinite; }
+}
+@keyframes swim { from { translate: -160px 0; } to { translate: calc(100vw + 60px) 30px; } }
+@keyframes swim-back { from { translate: 30vw 0; } to { translate: -90vw -20px; } }
+@keyframes turtle { from { translate: -40vw 0; } to { translate: 80vw -30px; } }
+@keyframes wiggle { to { rotate: 4deg; } }
+@keyframes bubble { from { translate: 0 0; opacity: 0; } 10% { opacity: 1; } to { translate: 12px -110vh; opacity: 0; } }
+@keyframes bubble-short { from { translate: 0 0; opacity: 0.9; } to { translate: 6px -60px; opacity: 0; } }
+@keyframes rays { to { opacity: 0.6; translate: 30px 0; } }
+@keyframes sway { to { rotate: 4deg; } }
+@keyframes float { to { translate: 0 -14px; rotate: -8deg; } }
+@keyframes waves { to { translate: -80px 0; } }
+@keyframes drift { to { translate: 60px 0; } }
+@keyframes rain { to { background-position: -12px 60px; } }
+@keyframes snow { to { background-position: 30px 220px, -20px 220px, 10px 220px; } }
+
+@media (max-width: 767px) {
+  .latest-traveler { left: auto; right: 10px; bottom: auto; top: 150px; width: 72px; height: 106px; }
+  .latest-caption { left: 16px; top: 12px; font-size: 11px; } .latest-caption b { font-size: 14px; }
+  .has-latest-scene :is(h1, h2) { padding-right: 78px; }
+  .uw-turtle { width: 70px; } .lt-palm { width: 80px; } .lt-sun { width: 60px; height: 60px; }
+}

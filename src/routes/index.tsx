@@ -6,6 +6,7 @@ import { TripScene, featuredPlace, sceneFor } from '@/components/journey/TripSce
 import { saveLook, savedLook, type GlobeLook } from '@/lib/globe-look';
 import { Button } from '@/components/ui/button';
 import { TravelerGroup } from '@/components/journey/Traveler';
+import { LatestTripScene, latestPlace, latestScene } from '@/components/journey/LatestTripScene';
 import { Traveler } from '@/components/journey/Traveler';
 import { TryFirst } from '@/components/journey/TryFirst';
 import { destinationSearch, type Destination } from '@/data/destinations';
@@ -46,6 +47,12 @@ function Welcome() {
     const visited = library.books.filter(book => book.kind !== 'planning').flatMap(book => book.places);
     const top = visited.length ? featuredPlace(visited, personalSummary(library.books, new Date(), '')?.topRegion ?? '') : null;
     return { place: top, kind: sceneFor(top), own: !!top };
+  }, [library.books]);
+  // Returning visitors see the page dressed as their most recent trip (scene + live weather there).
+  const latest = useMemo(() => {
+    const visited = library.books.filter(book => book.kind !== 'planning').flatMap(book => book.places);
+    const place = latestPlace(visited);
+    return { visited, scene: place ? latestScene(place, visited) : null };
   }, [library.books]);
   // The landing globe draws the visitor's own trips in travel order; with none yet, the sample route.
   const globe = useMemo<{ stops: GlobeStop[]; own: boolean }>(() => {
@@ -93,8 +100,9 @@ function Welcome() {
         {nameError && <p className="log-error" role="alert">{nameError}</p>}
         <button type="button" className="name-skip" onClick={() => openBook('sample')}>Just looking? Open the sample journey</button>
       </form>
-    </section> : me ? <section className="welcome-hero personal-hero">
-      {flight}
+    </section> : me ? <section className={`welcome-hero personal-hero ${latest.scene ? `has-latest-scene latest-${latest.scene}` : ''}`}>
+      {latest.scene && <LatestTripScene places={latest.visited} looks={me.looks} />}
+      {!latest.scene && flight}
       <div className="personal-hero-copy">
         <p className="welcome-eyebrow"><span /> {library.books.length ? 'WELCOME BACK' : 'WELCOME'}</p>
         <h1>{me.name ? <>Hi, {me.name}<span className="text-primary">.</span></> : <>Your little world<span className="text-primary">.</span></>}</h1>
@@ -111,9 +119,9 @@ function Welcome() {
       </div>
       <div className="hero-stage">
       <LandingGlobe theme={dark ? 'dark' : 'light'} stops={globe.stops} focusStops={globe.own} label={globe.own ? 'A globe drawing your trips in the order you went' : 'A globe turning to where you are, with a sample trip drawing across it'} />
-      {scene.own && scene.place && <TripScene place={scene.place} kind={scene.kind} eyebrow={(scene.place.region || scene.place.location || scene.place.country).toUpperCase()} caption={scene.place.photo ? `${scene.place.place}, from your book` : `${scene.place.place} · ${scene.place.region || scene.place.location}`} />}
+      {!latest.scene && scene.own && scene.place && <TripScene place={scene.place} kind={scene.kind} eyebrow={(scene.place.region || scene.place.location || scene.place.country).toUpperCase()} caption={scene.place.photo ? `${scene.place.place}, from your book` : `${scene.place.place} · ${scene.place.region || scene.place.location}`} />}
       <aside className="personal-card" aria-label="Your traveler">
-        <span className="personal-avatar"><TravelerGroup looks={me.looks} /></span>
+        {!latest.scene && <span className="personal-avatar"><TravelerGroup looks={me.looks} /></span>}
         {me.travelers.length > 1 && <p className="personal-crew"><Users size={13} />{me.travelers.join(', ')}</p>}
         {me.nextTrip ? <button type="button" className="next-trip" onClick={() => openSaved(me.nextTrip!.id)}>
           <small>NEXT TRIP · {countdown(me.daysToNextTrip).toUpperCase()}</small>
