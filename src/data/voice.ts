@@ -1,4 +1,4 @@
-import type { Category, Memory } from './journey';
+import type { BuiltInCategory, Category, Memory } from './journey';
 import { findGazetteerPlace, normalize, type GazetteerRow } from './gazetteer';
 import { placeSchema } from './places';
 
@@ -57,14 +57,14 @@ export function resolveSpokenDate(text: string, today = new Date(), contextYear?
   return null;
 }
 
-const categoryWords: [Category, RegExp][] = [
+const categoryWords: [BuiltInCategory, RegExp][] = [
   ['Beach', /\b(beach|beaches|sea|ocean|surf|shack|coast)\b/i],
   ['Cafe', /\b(cafe|café|cafes|coffee|bakery|brunch)\b/i],
   ['Food', /\b(food|ate|eat|eating|restaurant|dinner|lunch|street food|seafood|thali|curry|noodles?)\b/i],
   ['Nature', /\b(trek|trekking|hike|hiking|mountains?|waterfalls?|forest|lake|hills?|valley|national park|sunrise)\b/i],
   ['Stay', /\b(stayed|stay|hotel|hostel|homestay|resort|villa|airbnb)\b/i],
 ];
-export function guessCategory(text: string): Category {
+export function guessCategory(text: string): BuiltInCategory {
   return categoryWords.find(([, re]) => re.test(text))?.[0] ?? 'Hidden Gem';
 }
 

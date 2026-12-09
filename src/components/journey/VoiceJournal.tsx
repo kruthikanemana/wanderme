@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Check, LoaderCircle, Mic, Sparkles, Square, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { categories, type Category } from '@/data/journey';
+import { categories, type BuiltInCategory, type Category } from '@/data/journey';
 import { addBookPlace, makeBook, parseTravelers, type JourneyBook } from '@/data/books';
 import { findGazetteerPlace, loadGazetteer, searchGazetteer } from '@/data/gazetteer';
 import { describeDate, draftToMemory, extractedTripSchema, localExtract, MAX_TRANSCRIPT, toDrafts, type ExtractedTrip, type VoiceDraft } from '@/data/voice';
@@ -179,7 +179,7 @@ export function VoiceJournal({ open, onOpenChange, books, update, defaultBookId 
             <label><span className="log-label">Region / State</span><input value={d.region} maxLength={100} onChange={e => edit(d.key, { region: e.target.value })} /></label>
             <label><span className="log-label">When <span>{d.datePrecision === 'month' ? 'month only' : d.datePrecision === 'year' ? 'year only' : d.datePrecision === 'unknown' ? 'not mentioned' : ''}</span></span>
               <input type="date" value={d.date} max={todayIso()} onChange={e => edit(d.key, { date: e.target.value, datePrecision: e.target.value ? 'day' : 'unknown' })} /></label>
-            <label><span className="log-label">Category</span><select value={d.category} onChange={e => edit(d.key, { category: e.target.value as Category })}>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
+            <label><span className="log-label">Category</span><select value={d.category} onChange={e => edit(d.key, { category: e.target.value as BuiltInCategory })}>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
           </div>
           <label><span className="log-label">Title <span>optional</span></span><input value={d.title} maxLength={80} placeholder="A little saltwater therapy." onChange={e => edit(d.key, { title: e.target.value })} /></label>
           <label><span className="log-label">Story</span><textarea rows={3} maxLength={1500} value={d.story} onChange={e => edit(d.key, { story: e.target.value })} /></label>
