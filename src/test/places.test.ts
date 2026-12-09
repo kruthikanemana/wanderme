@@ -31,10 +31,12 @@ describe('Place logging', () => {
     const overridden = { ...cafe, place: 'Sunrise Coffee', category: 'Food' as const };
     expect(parsePlaces(JSON.stringify([placeSchema.parse(overridden)])).find(place => place.id === cafe.id)?.category).toBe('Food');
   });
-  it('accepts exactly the six requested categories', () => {
+  it('keeps the six built-in categories and accepts short custom ones', () => {
     expect(categories).toEqual(['Cafe', 'Food', 'Beach', 'Stay', 'Nature', 'Hidden Gem']);
     for (const category of categories) expect(placeSchema.safeParse({ ...cafe, category }).success).toBe(true);
-    expect(placeSchema.safeParse({ ...cafe, category: 'Shopping' }).success).toBe(false);
+    expect(placeSchema.safeParse({ ...cafe, category: 'Surfing' }).success).toBe(true);
+    expect(placeSchema.safeParse({ ...cafe, category: '  ' }).success).toBe(false);
+    expect(placeSchema.safeParse({ ...cafe, category: 'x'.repeat(40) }).success).toBe(false);
   });
   it('restores newly logged places and photos alongside all four samples without duplicating samples', () => {
     const restored = parsePlaces(JSON.stringify([...memories, cafe]));

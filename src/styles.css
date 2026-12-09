@@ -271,7 +271,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .memory-location { color: var(--muted-foreground); font-size: 11px; }
 .memory-date { margin-top: 17px; display: flex; gap: 7px; align-items: center; font-size: 10px; color: var(--muted-foreground); }
 .story-divider { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 18px; display: flex; align-items: center; justify-content: space-between; color: var(--muted-foreground); }
-.story-divider span { font-size: 8px; letter-spacing: 1.5px; }
+.story-divider span { font-size: 8px; letter-spacing: 1.5px; text-transform: uppercase; }
 .story-divider svg { color: var(--primary); }
 .memory-body h3 { font-family: var(--font-display); font-weight: 400; font-style: italic; font-size: 21px; margin-top: 12px; }
 .memory-story { font-size: 11px; line-height: 1.9; color: var(--muted-foreground); margin: 9px 0 14px; }
@@ -926,3 +926,678 @@ button, a { -webkit-tap-highlight-color: transparent; }
 }
 .voice-crew-label { margin-top: 12px; }
 .voice-twin { color: var(--primary); }
+/* ── UI polish pass (Dec 2026). Motion follows Emil Kowalski's guidance: strong ease-out for entrances,
+   ease-in-out for on-screen movement, UI under 300ms, never scale from 0, one entrance per container. ── */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --map-veil: oklch(0.97 0.01 85);
+}
+
+/* Press feedback on every button: subtle, fast, scales its contents too. */
+button, [role="button"], a.inline-flex { transition: transform 160ms var(--ease-out), background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease; }
+button:not(:disabled):active, [role="button"]:active, a.inline-flex:active { transform: scale(0.97); }
+
+/* Landing: the name card and the welcome-back copy arrive as one wave (seen once per visit, so it may take its time). */
+@media (prefers-reduced-motion: no-preference) {
+  .name-card > *, .personal-hero-copy > * { animation: rise-in 560ms var(--ease-out) both; }
+  .name-card > :nth-child(2), .personal-hero-copy > :nth-child(2) { animation-delay: 70ms; }
+  .name-card > :nth-child(3), .personal-hero-copy > :nth-child(3) { animation-delay: 130ms; }
+  .name-card > :nth-child(n+4), .personal-hero-copy > :nth-child(n+4) { animation-delay: 180ms; }
+  .personal-card { animation: settle-in 640ms var(--ease-out) 120ms both; }
+  .name-hero .welcome-hero-image { animation: settle-in 900ms var(--ease-out) both; }
+}
+@keyframes rise-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes settle-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+
+/* Book cards lift on hover (pointer devices only: touch fires false hovers). */
+@media (hover: hover) and (pointer: fine) {
+  .book-library-card { transition: transform 220ms var(--ease-out), box-shadow 220ms var(--ease-out); }
+  .book-library-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-floating); }
+}
+
+/* Globe: region and place markers arrive with the camera, once per level change. */
+@media (prefers-reduced-motion: no-preference) {
+  .globe-group-marker.is-entering > *, .memory-marker.is-entering > * { animation: marker-in 420ms var(--ease-out) var(--enter-delay, 0ms) both; }
+}
+@keyframes marker-in { from { opacity: 0; transform: translateY(10px) scale(0.94); } }
+@media (hover: hover) and (pointer: fine) {
+  .globe-badge { transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out); }
+  .globe-badge:hover { transform: translateY(-2px); box-shadow: var(--shadow-floating); }
+}
+
+/* Memory card: a postcard. Category chip and verdict stamp sit on the photo; Next shows where you are going. */
+.desktop-memory-panel { animation: panel-in 300ms var(--ease-out); display: flex; flex-direction: column; }
+.desktop-memory-panel .memory-body { display: flex; flex-direction: column; flex: 1; }
+.desktop-memory-panel .memory-footer { margin-top: auto; position: sticky; bottom: 0; background: var(--surface); padding-bottom: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .memory-photo-wrap img, .memory-photo-wrap .memory-photo-empty { animation: photo-reveal 520ms var(--ease-out) both; }
+  .memory-stamp { animation: stamp-in 360ms var(--ease-out) 260ms both; }
+  .memory-body > * { animation: rise-in 320ms var(--ease-out) 60ms both; }
+}
+@keyframes photo-reveal { from { clip-path: inset(0 0 18% 0); transform: scale(1.04); } }
+@keyframes stamp-in { from { opacity: 0; transform: rotate(-4deg) scale(1.18); } }
+.memory-photo-wrap { overflow: hidden; }
+.memory-category-chip { position: absolute; top: 13px; left: 13px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px 5px 7px; border-radius: 999px; background: color-mix(in oklch, var(--surface) 88%, transparent); backdrop-filter: blur(6px); font-size: 10px; font-weight: 600; color: var(--foreground); }
+.memory-category-chip svg { width: 13px; height: 13px; color: var(--primary); }
+.memory-stamp { position: absolute; right: 14px; bottom: 14px; padding: 6px 11px; border: 2px solid currentColor; border-radius: 4px; background: color-mix(in oklch, var(--surface) 92%, transparent); color: var(--journal-green); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; transform: rotate(-4deg); box-shadow: var(--shadow-soft); }
+.memory-stamp.verdict-must-visit { color: var(--primary); }
+.memory-stamp.verdict-skip { color: var(--destructive); }
+.memory-body h2 { line-height: 1.05; text-wrap: balance; }
+.memory-eyebrow { font-size: 11px; }
+.memory-date { margin-top: 10px; }
+.memory-story-empty { font-style: italic; }
+.next-stop { height: auto !important; min-height: 48px; padding: 8px 12px 8px 14px !important; gap: 10px; text-align: left; max-width: 230px; }
+.next-stop > span { display: grid; gap: 1px; min-width: 0; }
+.next-stop small { font-size: 8px; letter-spacing: 0.12em; opacity: 0.8; }
+.next-stop b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.next-stop em { font-style: normal; font-size: 10px; opacity: 0.85; }
+@media (hover: hover) and (pointer: fine) { .next-stop svg { transition: transform 200ms var(--ease-out); } .next-stop:hover svg { transform: translateX(3px); } }
+@media (max-width: 767px) { .next-stop { max-width: 210px; } }
+
+/* ── Sprint batch: edit memories, share sheet, backup, minors ── */
+/* T-012: notices sit above the category filter bar instead of on top of it. */
+.drop-mode-notice, .saved-place-notice, .storage-error { bottom: 140px; }
+@media (max-width: 767px) {
+  .drop-mode-notice, .saved-place-notice, .storage-error { bottom: 200px; }
+  /* T-014: the globe layer buttons clear the filter bar on phones. */
+  .globe-layers { bottom: 152px; }
+}
+/* T-002: picked destination reads "Kerala, India" beside its pin. */
+.selected-destination { display: flex; align-items: center; gap: 10px; }
+.selected-destination > span { display: grid; gap: 2px; min-width: 0; }
+.selected-destination > span small { color: var(--muted-foreground); }
+
+.memory-edit { position: absolute; top: 13px; right: 50px; height: 29px; padding: 0 10px; gap: 5px; font-size: 11px; }
+.memory-edit svg { width: 13px; height: 13px; }
+.place-story { width: 100%; min-height: 64px; max-height: 220px; resize: vertical; padding: 10px 12px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--foreground); font: inherit; font-size: 13px; line-height: 1.6; field-sizing: content; transition: min-height 220ms var(--ease-out); }
+.place-story:focus { min-height: 130px; }
+#place-date { width: 100%; height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--foreground); }
+.delete-memory { color: var(--destructive); justify-self: start; font-size: 12px; gap: 6px; }
+.delete-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid color-mix(in oklch, var(--destructive) 40%, var(--border)); border-radius: 6px; font-size: 12px; }
+.delete-confirm > span { flex: 1 1 100%; color: var(--destructive); font-weight: 600; }
+
+.crew-nudge { position: absolute; z-index: 36; left: 50%; bottom: 196px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-floating); font-size: 12px; max-width: calc(100% - 30px); }
+@media (prefers-reduced-motion: no-preference) { .crew-nudge { animation: rise-in 320ms var(--ease-out) both; } }
+@media (max-width: 767px) { .crew-nudge { bottom: 256px; flex-wrap: wrap; } }
+.crew-later { border: 1px dashed var(--border); border-radius: 6px; padding: 10px 12px; }
+.crew-later summary { cursor: pointer; display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--journal-green); list-style: none; }
+.crew-later summary span { font-weight: 400; color: var(--muted-foreground); font-size: 11px; }
+.crew-later[open] summary { margin-bottom: 10px; }
+
+.share-sheet { max-width: 440px; max-height: 92dvh; overflow-y: auto; }
+.share-view-picker button svg { color: var(--primary); }
+.share-preview { display: grid; place-items: center; background: var(--accent); border-radius: 8px; padding: 12px; min-height: 240px; }
+.share-preview img { width: 100%; max-width: 210px; aspect-ratio: 9 / 16; border-radius: 6px; box-shadow: var(--shadow-floating); }
+@media (prefers-reduced-motion: no-preference) { .share-preview img { animation: settle-in 320ms var(--ease-out) both; } }
+.share-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.share-actions > button { flex: 1 1 160px; }
+
+.library-backup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 20px; font-size: 12px; }
+.library-backup .restore-label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 0 10px; height: 32px; border-radius: 6px; font-weight: 500; }
+.library-backup .restore-label:hover { background: var(--accent); }
+.library-backup svg { width: 14px; height: 14px; }
+.library-backup-note { color: var(--muted-foreground); }
+.storage-warning { margin: 0 0 16px; padding: 10px 14px; border-radius: 6px; background: color-mix(in oklch, var(--primary) 10%, var(--surface)); color: var(--foreground); font-size: 13px; }
+
+/* T-029: an empty book says what to do next */
+.empty-book-prompt { position: absolute; z-index: 30; left: 50%; top: 46%; transform: translate(-50%, -50%); display: grid; gap: 8px; justify-items: center; text-align: center; width: min(340px, calc(100% - 32px)); padding: 18px 18px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-floating); }
+.empty-book-prompt b { font-family: var(--font-display, Georgia, serif); font-size: 22px; font-weight: 400; }
+.empty-book-prompt span { font-size: 13px; color: var(--muted-foreground); }
+.empty-book-prompt div { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+@media (prefers-reduced-motion: no-preference) { .empty-book-prompt { animation: empty-prompt-in 320ms var(--ease-out) both; } }
+@keyframes empty-prompt-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 12px)); } }
+/* Focused fields and verdict buttons scroll clear of the sticky Save bar */
+.log-place-card { scroll-padding-bottom: 96px; }
+
+/* Landing globe: the sky follows the visitor's local time */
+.welcome-hero:has(.landing-globe) { background: linear-gradient(160deg, var(--accent), var(--background) 72%); transition: background 600ms var(--ease-out); }
+.welcome-hero:has(.mood-dawn) { background: linear-gradient(165deg, #fbe3d4 0%, #fdf3e7 55%, var(--background)); }
+.welcome-hero:has(.mood-dusk) { background: linear-gradient(165deg, #f6d2c0 0%, #e9dcef 50%, var(--background)); }
+.welcome-hero:has(.mood-night) { background: radial-gradient(120% 90% at 75% 40%, #24345a 0%, #131c33 60%, #0e1526 100%); }
+.landing-globe { position: relative; margin: 0; display: grid; justify-items: center; gap: 6px; }
+.landing-globe canvas { display: block; width: 100%; aspect-ratio: 1; }
+.landing-globe figcaption { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: color-mix(in oklab, var(--surface) 86%, transparent); border: 1px solid var(--border); font-size: 12px; color: var(--muted-foreground); box-shadow: var(--shadow-soft); font-variant-numeric: tabular-nums; }
+.landing-globe-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 22%, transparent); }
+.name-globe { position: absolute; right: 3%; top: 50%; translate: 0 -50%; width: min(640px, 50%); }
+.hero-stage { display: grid; justify-items: center; min-width: 0; }
+.hero-stage .landing-globe { width: min(520px, 100%); }
+.hero-stage .personal-card { position: relative; z-index: 1; margin-top: -64px; width: min(360px, 100%); }
+.welcome-hero:has(.mood-night) .personal-hero-copy, .welcome-hero:has(.mood-night) .personal-hero-copy h1 { color: #f4efe6; }
+.welcome-hero:has(.mood-night) .personal-hero-copy h2, .welcome-hero:has(.mood-night) .personal-hero-copy .welcome-subtitle, .welcome-hero:has(.mood-night) .personal-stats small, .welcome-hero:has(.mood-night) .personal-countries { color: #c9cfdd; }
+.welcome-hero:has(.mood-night) .personal-stats dt { color: #f0a07f; }
+.welcome-hero:has(.mood-night) .personal-stats dd { color: #f4efe6; }
+@media (prefers-reduced-motion: no-preference) {
+  .landing-globe { animation: globe-in 900ms var(--ease-out) both; }
+  .landing-globe figcaption { animation: rise-in 500ms var(--ease-out) 700ms both; }
+}
+@keyframes globe-in { from { opacity: 0; scale: 0.92; } }
+@media (max-width: 767px) {
+  .name-hero { flex-direction: column; justify-content: flex-start; height: auto; min-height: 0; padding: 8px 0 28px; gap: 0; }
+  .name-globe { position: relative; right: auto; top: auto; translate: none; width: min(360px, 92%); margin-bottom: -36px; }
+  .hero-stage .landing-globe { width: min(340px, 100%); }
+}
+
+/* ── iPhone Safari pass ──
+   Inputs at 16px so Safari doesn't zoom on focus; 44px touch targets; no tap flash or double-tap delay;
+   the map page doesn't rubber-band; side panels become bottom sheets; the top chrome takes less of the screen. */
+button, a, select, input, label, [role="button"] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body:has(.wander-app) { overscroll-behavior: none; }
+.wander-app { overscroll-behavior: none; }
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea { font-size: 16px !important; }
+  .map-controls .journal-icon-button, .map-controls > .journal-icon-button { width: 44px; height: 44px; }
+}
+@media (max-width: 767px) {
+  .globe-journal .logger-header { top: max(12px, env(safe-area-inset-top)); gap: 10px 8px; }
+  .globe-journal .logger-identity { flex-direction: row; align-items: center; gap: 8px; min-width: 0; }
+  .globe-journal .logger-brand .brand-word { display: none; }
+  .globe-journal .logger-brand { padding: 0 4px; height: 40px; }
+  .globe-journal .logger-identity select { height: 40px; width: auto; max-width: 190px; flex: 1; }
+  .globe-journal .logger-stats { padding: 0 10px; height: 40px; align-self: center; }
+  .globe-journal .search-input-wrap { height: 46px; }
+  .globe-journal .logger-left-tools, .globe-journal .drop-pin-toggle { top: 122px; }
+  .globe-journal .my-places-toggle, .globe-journal .drop-pin-toggle, .globe-journal .share-region-button { height: 40px; }
+  .globe-journal .region-tools { top: 122px; left: auto; right: 112px; }
+  .globe-journal .share-region-button span { max-width: 84px; }
+  .globe-journal .logger-breadcrumb button { min-height: 32px; }
+  .globe-journal.memory-open .map-controls { top: 214px; }
+  /* Bottom sheets */
+  .globe-journal .places-sidebar, .globe-journal .log-place-card { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: min(78dvh, calc(100dvh - 120px)); border-radius: 18px 18px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); z-index: 40; box-shadow: 0 -12px 40px rgb(0 0 0 / 0.18); }
+  .globe-journal .places-sidebar::before, .globe-journal .log-place-card::before { content: ''; display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--border); margin: 8px auto 0; }
+  .globe-journal .log-place-card .log-card-footer { bottom: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .globe-journal .log-place-card .log-card-footer .journal-button { height: 44px; font-size: 14px; padding: 0 20px; }
+  .globe-journal .verdict-option, .globe-journal .category-option { height: 44px; font-size: 12px; }
+  @media (prefers-reduced-motion: no-preference) { .globe-journal .places-sidebar, .globe-journal .log-place-card { animation: sheet-up 280ms var(--ease-out) both; } }
+  /* Day & night, Night globe, Seasons: icon buttons in a column, so they don't collide with the map badges */
+  .globe-layers, .globe-journal .globe-layers { left: 12px; bottom: calc(110px + env(safe-area-inset-bottom)); flex-direction: column; flex-wrap: nowrap; gap: 8px; max-width: none; }
+  .globe-layers > button { width: 44px; height: 44px; padding: 0; justify-content: center; font-size: 0; gap: 0; border-radius: 50%; }
+  .globe-layers > button svg { width: 18px; height: 18px; }
+  .log-here-button { bottom: calc(30px + env(safe-area-inset-bottom)); height: 48px; font-size: 14px; }
+  /* Smaller map badges so neighbouring states don't stack on top of each other */
+  .globe-badge { min-height: 0; padding: 5px 9px; gap: 6px; }
+  .globe-badge > span:last-child { font-size: 12px; }
+  .globe-badge small { font-size: 10px; margin-top: 1px; }
+}
+@keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } }
+
+/* Globe looks: night gets warm, glowing pins */
+.journey-map.look-night .globe-badge-dot { background: #ffc46b; box-shadow: 0 0 0 4px rgb(255 196 107 / 0.25), 0 0 14px #ffc46b; }
+
+/* Globe style switch: map, night lights, satellite */
+.look-panel { position: absolute; left: calc(100% + 8px); bottom: 0; display: flex; gap: 6px; padding: 6px; border-radius: 16px; background: var(--card); box-shadow: 0 8px 24px rgb(0 0 0 / 0.16); z-index: 5; }
+.look-option { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; border-radius: 12px; border: 2px solid transparent; background: none; font-size: 12px; font-weight: 600; color: var(--foreground); cursor: pointer; min-width: 64px; }
+.look-option i { width: 56px; height: 56px; border-radius: 50%; display: block; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08); }
+.look-option-map i { background: radial-gradient(circle at 35% 35%, #f9d48b 0 18%, transparent 19%), radial-gradient(circle at 65% 60%, #b9dfa0 0 22%, transparent 23%), radial-gradient(circle at 30% 70%, #f6b8a4 0 14%, transparent 15%), #bfe0ea; }
+.look-option-night i { background: radial-gradient(1.5px 1.5px at 40% 40%, #ffd27a, transparent), radial-gradient(2px 2px at 60% 55%, #ffd27a, transparent), radial-gradient(1.5px 1.5px at 35% 62%, #ffc46b, transparent), radial-gradient(2px 2px at 68% 35%, #ffe2a8, transparent), radial-gradient(circle at 50% 50%, #142048, #050914 70%); }
+.look-option-satellite i { background: radial-gradient(circle at 38% 40%, #6d8b4a 0 20%, transparent 21%), radial-gradient(circle at 64% 58%, #a88d5c 0 18%, transparent 19%), radial-gradient(circle at 45% 70%, #4f7a3a 0 12%, transparent 13%), radial-gradient(circle at 50% 50%, #1d4e89, #0b2545 72%); }
+.look-option-painted i { background: radial-gradient(circle at 36% 38%, #e8c27a 0 18%, transparent 19%), radial-gradient(circle at 62% 60%, #9cc58a 0 20%, transparent 21%), radial-gradient(circle at 40% 72%, #e59a86 0 12%, transparent 13%), radial-gradient(circle at 50% 50%, #8fc3d6, #5e95b5 75%); }
+.look-option[aria-checked="true"] { border-color: var(--primary); background: color-mix(in oklab, var(--primary) 10%, transparent); }
+@media (max-width: 767px) { .look-panel { left: calc(100% + 6px); } .look-option { min-width: 56px; } .look-option i { width: 44px; height: 44px; } }
+.face-read-note { font-size: 12px; color: var(--muted-foreground); background: var(--accent); border-radius: 6px; padding: 8px 10px; margin: 0 0 8px; }
+/* Shared links: photo toggle in the share sheet, and the friend's next step */
+.share-photo-toggle { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; font-weight: 600; margin: 4px 0 2px; cursor: pointer; }
+.share-photo-toggle input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--primary); flex: none; }
+.share-photo-toggle small { display: block; font-weight: 400; color: var(--muted-foreground); font-size: 12px; margin-top: 2px; }
+.places-sidebar-footer .sidebar-save-plan { margin-right: 4px; }
+.places-sidebar-footer:has(.sidebar-save-plan) { flex-wrap: wrap; gap: 6px; }
+
+/* Landing: say what WanderMe is before asking for a name (T-052) */
+.name-card h1 { font-size: 36px; }
+.name-explainer { display: grid; gap: 8px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 15px; color: var(--foreground); }
+.name-explainer li { display: flex; align-items: center; gap: 10px; }
+.name-explainer svg { color: var(--primary); flex: none; }
+.name-label { font-weight: 700; font-size: 15px; margin-top: 4px; }
+@media (max-width: 767px) { .name-card h1 { font-size: 26px; } .name-explainer { font-size: 14px; gap: 6px; } .name-card { gap: 10px; } }
+@media (max-width: 767px) { .name-globe { width: min(220px, 60%); margin: 0 auto -12px; align-self: center; } .name-globe figcaption { display: none; } }
+/* First-memory tip: a small card above the bottom buttons, not a box over the middle of the map.
+   It never blocks the map or the controls around it, and it can be closed. */
+.empty-book-prompt { top: auto; bottom: 150px; transform: translateX(-50%); padding: 14px 40px 14px 16px; text-align: left; justify-items: start; gap: 4px; pointer-events: none; }
+.empty-book-prompt > * { pointer-events: auto; }
+.empty-book-prompt b { font-size: 18px; }
+.empty-book-prompt div { justify-content: flex-start; }
+.empty-book-close { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; }
+@keyframes empty-prompt-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+@media (max-width: 767px) { .empty-book-prompt { bottom: 96px; width: calc(100% - 32px); } }
+/* On a phone the tip replaces Log Here Now at the bottom (it has its own "I'm there now"), so it
+   never sits over the globe buttons. */
+@media (max-width: 767px) {
+  .empty-book-prompt { bottom: 16px; padding: 12px 40px 12px 14px; }
+  .empty-book-prompt span { display: none; }
+  .wander-app:has(.empty-book-prompt) .log-here-button { display: none; }
+}
+@media (min-width: 768px) { .empty-book-here { display: none; } }
+@media (max-width: 767px) {
+  .empty-book-prompt div { flex-wrap: nowrap; gap: 6px; }
+  .empty-book-prompt div > button { padding-inline: 10px; height: 36px; font-size: 13px; }
+  .empty-book-prompt b { font-size: 17px; }
+}
+@media (max-width: 767px) { .empty-book-prompt div > button.empty-book-here { padding-inline: 6px; } .empty-book-prompt div > button svg { width: 15px; height: 15px; } }
+/* Phone: the first-pin nudge docks at the bottom like the first-memory tip, so it never sits on
+   the pin just saved (the map centres on it), and the globe buttons lift above either card. */
+@media (max-width: 767px) {
+  .crew-nudge { bottom: 16px; width: calc(100% - 32px); justify-content: space-between; }
+  .wander-app:has(.crew-nudge) .log-here-button, .wander-app:has(.crew-nudge) .globe-category-filter { display: none; }
+  .wander-app:has(.empty-book-prompt) .map-controls, .wander-app:has(.crew-nudge) .map-controls { bottom: var(--tip-clear, 150px); }
+}
+
+/* Planning with friends */
+.invite-button { gap: 6px; }
+.plan-status { width: 8px; height: 8px; border-radius: 50%; background: #c9b9a3; display: inline-block; }
+.plan-status.plan-live { background: #3f9a6b; box-shadow: 0 0 0 3px rgb(63 154 107 / 0.18); }
+.plan-status.plan-offline { background: #d9673f; }
+.invite-ready { display: grid; gap: 12px; }
+.invite-members { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.invite-link { width: 100%; font-size: 13px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--muted); }
+.invite-reset { justify-self: start; font-size: 12px; }
+.invite-email summary { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; color: var(--muted-foreground); }
+.invite-email form { display: flex; gap: 8px; margin-top: 8px; }
+.invite-email input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.join-plan { min-height: 100dvh; display: grid; place-items: center; align-content: center; gap: 20px; padding: 24px 16px; background: radial-gradient(ellipse at 50% 30%, #fdf6ec, #f3e7d8); }
+.join-brand { display: inline-flex; align-items: center; gap: 8px; font-size: 22px; }
+.join-card { margin: 0; }
+.join-loading { display: flex; align-items: center; gap: 10px; }
+.name-form { display: grid; gap: 8px; }
+/* Pin names (T-035): when a view holds a handful of places, each pin carries its name so a
+   friend can read the map without tapping every diamond. */
+.globe-pin-button { position: relative; overflow: visible; }
+.pin-label { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: -4px; max-width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--border); box-shadow: var(--shadow-soft); font-size: 11px; font-weight: 600; line-height: 1.35; color: var(--foreground); pointer-events: none; }
+.memory-marker.is-active .pin-label { border-color: var(--primary); }
+@media (max-width: 767px) { .pin-label { font-size: 10px; max-width: 104px; } }
+
+/* Journey editing: optional date, your own categories, who went, arranging stops */
+.optional-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 12px; }
+.optional-toggle { height: 32px; padding: 0 10px; font-size: 11px; gap: 6px; color: var(--foreground); border: 1px dashed var(--border); border-radius: 6px; }
+.optional-toggle > span { font-size: 9px; color: var(--muted-foreground); }
+.optional-toggle svg { width: 14px; height: 14px; color: var(--primary); }
+.optional-toggle.same-day { border-style: solid; background: var(--journal-tint); color: var(--primary); }
+.date-row { display: flex; gap: 6px; align-items: center; }
+.date-row input { flex: 1; min-width: 0; }
+.date-clear { font-size: 10px; height: 32px; flex-shrink: 0; color: var(--muted-foreground); }
+.category-add { border-style: dashed; color: var(--muted-foreground); }
+.category-add svg { width: 13px; height: 13px; }
+.custom-category-row { display: flex; gap: 6px; align-items: center; margin-top: 8px; animation: panel-in 160ms ease-out; }
+.custom-category-row input { flex: 1; min-width: 0; }
+.who-went { margin: 4px 0 12px; }
+.who-toggle { width: 100%; justify-content: flex-start; }
+.who-toggle b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.who-toggle .lucide-chevron-down { margin-left: auto; transition: transform 160ms ease; }
+.who-toggle .lucide-chevron-down.open { transform: rotate(180deg); }
+.who-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; animation: panel-in 160ms ease-out; }
+.who-option { height: 32px; font-size: 11px; box-shadow: none; gap: 4px; padding: 0 11px; }
+.who-option svg { width: 12px; height: 12px; }
+.who-option.selected { background: var(--journal-tint); color: var(--primary); border-color: var(--primary); }
+.who-all { height: 32px; font-size: 10px; color: var(--muted-foreground); }
+.memory-date { flex-wrap: wrap; gap: 14px; }
+.memory-date > span { display: inline-flex; gap: 7px; align-items: center; }
+.memory-crew { color: var(--journal-green); }
+.arrange-toggle { margin: 0 20px 10px; height: 32px; font-size: 11px; box-shadow: none; align-self: flex-start; }
+.arrange-stops { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.arrange-hint { font-size: 10px; color: var(--muted-foreground); padding: 0 20px 12px; border-bottom: 1px solid var(--border); margin: 0; }
+.arrange-list { position: relative; user-select: none; -webkit-user-select: none; list-style: none; margin: 0; padding: 9px 12px; overflow-y: auto; flex: 1; overscroll-behavior: contain; }
+.arrange-row { display: flex; align-items: center; gap: 8px; padding: 6px; margin-bottom: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; transition: box-shadow 160ms ease, transform 160ms ease; }
+.arrange-row.dragging { position: relative; z-index: 2; transition: box-shadow 160ms ease; box-shadow: var(--shadow-floating); border-color: var(--primary); }
+.arrange-row .journey-thumb, .arrange-row .place-thumb-empty { width: 38px; height: 38px; }
+.stop-number { width: 22px; height: 22px; border-radius: 50%; display: grid; place-content: center; flex-shrink: 0; background: var(--journal-green); color: var(--surface); font-size: 10px; font-weight: 700; }
+.arrange-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.arrange-text b { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arrange-text small { font-size: 10px; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arrange-arrows { display: flex; flex-shrink: 0; }
+.arrange-arrows button { width: 28px; height: 28px; }
+.arrange-arrows svg { width: 14px; height: 14px; }
+.drag-handle { display: grid; place-content: center; width: 34px; height: 44px; flex-shrink: 0; touch-action: none; cursor: grab; color: var(--muted-foreground); border-radius: 4px; background: none; border: 0; }
+.drag-handle:active { cursor: grabbing; color: var(--primary); background: var(--journal-tint); }
+.arrange-footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); margin: 0 20px; padding: 12px 0; }
+@media (max-width: 767px) { .arrange-row .journey-thumb, .arrange-row .place-thumb-empty { display: none; } .drag-handle { width: 40px; } }
+@media (prefers-reduced-motion: reduce) { .arrange-row, .who-toggle .lucide-chevron-down { transition: none; } }
+.places-sidebar:has(.arrange-stops) .places-sidebar-footer { display: none; }
+/* Globe backdrop (kru, 2026-12-07): night and satellite sit in deep starry space; the map look
+   sits in a warm sunny sky. The map canvas is transparent around the globe so this shows through. */
+.globe-journal .journey-map, .globe-journal .map-loading, .wander-app.night-theme .journey-map, .wander-app.night-theme .map-loading { background: transparent; }
+.globe-sky { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.globe-sky-day { background:
+  radial-gradient(circle at 86% 6%, rgb(255 236 170 / 0.95), rgb(255 214 140 / 0.45) 14%, transparent 42%),
+  linear-gradient(180deg, oklch(0.93 0.05 230) 0%, oklch(0.95 0.035 210) 45%, oklch(0.965 0.04 85) 100%); }
+.sky-sun { position: absolute; top: -70px; right: -50px; width: 300px; height: 300px; border-radius: 50%;
+  background: radial-gradient(circle, #fff8dc 0 22%, #ffe08a 34%, rgb(255 200 90 / 0.35) 52%, transparent 70%); filter: blur(1px); }
+.sky-rays { position: absolute; inset: -80%; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgb(255 226 150 / 0.22) 0deg 6deg, transparent 6deg 18deg);
+  mask-image: radial-gradient(circle, #000 18%, transparent 62%); -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 62%); }
+.sky-cloud { position: absolute; height: 46px; border-radius: 999px; background: rgb(255 255 255 / 0.75); filter: blur(6px); box-shadow: 40px -14px 0 6px rgb(255 255 255 / 0.7), 90px 2px 0 -4px rgb(255 255 255 / 0.65); }
+.sky-cloud-1 { top: 16%; left: -12%; width: 150px; }
+.sky-cloud-2 { top: 62%; left: -18%; width: 190px; opacity: 0.7; }
+.sky-cloud-3 { top: 34%; left: -25%; width: 120px; opacity: 0.55; }
+.globe-sky-night { background:
+  radial-gradient(ellipse at 50% 45%, oklch(0.25 0.07 268) 0%, oklch(0.16 0.05 265) 38%, oklch(0.09 0.025 262) 75%); }
+.globe-sky-satellite { background: radial-gradient(ellipse at 50% 45%, oklch(0.2 0.05 245) 0%, oklch(0.1 0.03 250) 45%, oklch(0.06 0.015 255) 80%); }
+.sky-nebula { position: absolute; inset: -10%; background:
+  radial-gradient(ellipse 40% 26% at 18% 24%, rgb(120 90 220 / 0.18), transparent 70%),
+  radial-gradient(ellipse 34% 22% at 82% 78%, rgb(60 140 220 / 0.16), transparent 70%); }
+.sky-stars { position: absolute; top: 0; left: 0; width: 1px; height: 1px; border-radius: 50%; background: transparent; }
+.sky-stars-3 { filter: drop-shadow(0 0 3px rgb(255 255 255 / 0.8)); }
+.sky-shooting { position: absolute; top: 12%; left: 70%; width: 140px; height: 2px; border-radius: 2px; opacity: 0;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.95), transparent); transform: rotate(-32deg); }
+.sky-shooting-2 { top: 58%; left: 18%; width: 100px; }
+@keyframes sky-spin { to { rotate: 360deg; } }
+@keyframes sky-breathe { 0%, 100% { scale: 1; opacity: 1; } 50% { scale: 1.06; opacity: 0.9; } }
+@keyframes sky-drift { from { translate: 0 0; } to { translate: 130vw 0; } }
+@keyframes sky-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes sky-shoot { 0%, 86% { opacity: 0; translate: 0 0; } 88% { opacity: 1; } 96% { opacity: 0; translate: -260px 160px; } 100% { opacity: 0; translate: -260px 160px; } }
+@keyframes sky-stars-drift { from { translate: 0 0; } to { translate: -60px 20px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .sky-sun { animation: sky-breathe 7s ease-in-out infinite; }
+  .sky-rays { animation: sky-spin 90s linear infinite; }
+  .sky-cloud-1 { animation: sky-drift 75s linear infinite; animation-delay: -20s; }
+  .sky-cloud-2 { animation: sky-drift 110s linear infinite; animation-delay: -70s; }
+  .sky-cloud-3 { animation: sky-drift 140s linear infinite; animation-delay: -40s; }
+  .sky-stars-1 { animation: sky-twinkle 6s ease-in-out infinite, sky-stars-drift 120s linear infinite alternate; }
+  .sky-stars-2 { animation: sky-twinkle 4.2s ease-in-out infinite -1.5s, sky-stars-drift 120s linear infinite alternate; }
+  .sky-stars-3 { animation: sky-twinkle 3.1s ease-in-out infinite -0.7s; }
+  .sky-shooting { animation: sky-shoot 11s ease-in infinite 3s; }
+  .sky-shooting-2 { animation: sky-shoot 17s ease-in infinite 9s; }
+}
+/* Night chrome: soft dark glass so the panels don't glare against the stars. */
+.night-theme .globe-layers > button, .night-theme .map-controls .journal-icon-button, .night-theme .zoom-group .journal-icon-button { background: rgb(18 24 46 / 0.72); color: oklch(0.94 0.01 85); border-color: rgb(255 255 255 / 0.14); backdrop-filter: blur(8px); }
+.night-theme .globe-layers > button[aria-pressed="true"] { color: #ffd27a; border-color: #ffd27a; background: rgb(255 210 122 / 0.12); }
+
+/* Landing (kru, 2026-12-07): one light/dark theme shared with the globe, a living sky behind
+   everything, a plane drawing a route across the hero, and a postcard from your own trips. */
+.welcome-page { position: relative; isolation: isolate; background: transparent; }
+.welcome-page > .globe-sky { position: fixed; z-index: -1; }
+.welcome-page .welcome-hero, .welcome-page .welcome-hero:has(.landing-globe), .welcome-page .welcome-hero:has(.mood-dawn), .welcome-page .welcome-hero:has(.mood-dusk), .welcome-page .welcome-hero:has(.mood-night) { background: transparent; }
+.welcome-page .welcome-nav { border-bottom-color: transparent; }
+.theme-toggle { margin-left: auto; border-radius: 999px; width: 40px; height: 40px; }
+.welcome-nav .theme-toggle + button { margin-left: 0; }
+/* Day keeps the journal's own colours, even when the visitor's clock says night. */
+.theme-day .welcome-hero:has(.mood-night) .personal-hero-copy, .theme-day .welcome-hero:has(.mood-night) .personal-hero-copy h1, .theme-day .welcome-hero:has(.mood-night) .personal-stats dd { color: var(--foreground); }
+.theme-day .welcome-hero:has(.mood-night) .personal-hero-copy h2, .theme-day .welcome-hero:has(.mood-night) .personal-hero-copy .welcome-subtitle, .theme-day .welcome-hero:has(.mood-night) .personal-stats small, .theme-day .welcome-hero:has(.mood-night) .personal-countries { color: var(--muted-foreground); }
+.theme-day .welcome-hero:has(.mood-night) .personal-stats dt { color: var(--primary); }
+.theme-night {
+  --background: oklch(0.16 0.04 265); --foreground: oklch(0.95 0.012 85); --card: oklch(0.22 0.045 265 / 0.86); --card-foreground: oklch(0.95 0.012 85);
+  --surface: oklch(0.22 0.045 265 / 0.82); --muted-foreground: oklch(0.78 0.03 260); --accent: oklch(0.3 0.05 265); --border: oklch(1 0 0 / 0.12);
+  --primary: oklch(0.74 0.14 45); color: var(--foreground);
+}
+.theme-night .welcome-hero h1, .theme-night .welcome-hero h2, .theme-night .personal-hero-copy, .theme-night .personal-stats dd, .theme-night .brand-word, .theme-night .brand svg { color: var(--foreground); }
+.theme-night .name-card, .theme-night .personal-card, .theme-night .welcome-postcard, .theme-night .book-card { backdrop-filter: blur(10px); }
+.theme-night input { background: oklch(0.18 0.04 265 / 0.9); color: var(--foreground); border-color: var(--border); }
+.theme-night .welcome-postcards, .theme-night .welcome-footer, .theme-night .book-library { color: var(--foreground); }
+
+.flight-path { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; overflow: visible; }
+.flight-path path { fill: none; stroke: var(--primary); stroke-width: 2; stroke-dasharray: 2 10; stroke-linecap: round; opacity: 0.45; vector-effect: non-scaling-stroke; }
+.flight-plane path { fill: var(--primary); stroke: none; opacity: 0.9; animation: none !important; }
+
+.trip-scene { --scene-sky-top: #8fd3f4; --scene-sky-low: #ffe9c7; --scene-sea-top: #2fa3c6; --scene-sea-low: #7fd3d8; --scene-sand: #f4dcae; --scene-sun: #ffd166;
+  --scene-trunk: #8a5a3b; --scene-leaf: #2f8f5b; --scene-ink: #4a4a5a; --scene-far: #8fa7c9; --scene-near: #6f9e6a;
+  position: absolute; z-index: 2; right: 5%; bottom: 10%; width: 220px; margin: 0; padding: 10px 10px 12px; background: #fffdf8; border-radius: 6px;
+  box-shadow: 0 18px 40px -18px rgb(60 40 20 / 0.45), 0 2px 6px rgb(0 0 0 / 0.08); rotate: 4deg; }
+.theme-night .trip-scene { --scene-sky-top: #0d1636; --scene-sky-low: #3a3f78; --scene-sea-top: #16325c; --scene-sea-low: #24527a; --scene-sand: #c9b48c; --scene-sun: #f4f1d0;
+  --scene-trunk: #4b3426; --scene-leaf: #1d4d3a; --scene-ink: #cfd6ff; --scene-far: #2b3a66; --scene-near: #1d3a35; background: #f3efe6; }
+.trip-scene-frame { position: relative; overflow: hidden; border-radius: 3px; aspect-ratio: 32 / 22; }
+.scene-art, .trip-scene-photo { display: block; width: 100%; height: 100%; object-fit: cover; }
+.trip-scene-stamp { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 999px; background: rgb(255 255 255 / 0.85); color: #3b3b3b; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; }
+.trip-scene figcaption { margin-top: 8px; font-family: var(--font-display); font-size: 14px; color: #3d3a35; text-align: center; }
+.personal-hero .trip-scene { top: 12%; bottom: auto; right: 38%; rotate: -5deg; width: 190px; }
+@media (max-width: 1100px) { .personal-hero .trip-scene { position: relative; top: auto; right: auto; width: 210px; margin: 8px auto 18px; rotate: -3deg; } }
+@media (max-width: 767px) {
+  .name-hero .trip-scene { top: 18px; right: 14px; bottom: auto; width: 124px; padding: 6px 6px 4px; rotate: 7deg; }
+  .name-hero .trip-scene figcaption, .name-hero .trip-scene-stamp { display: none; }
+  .flight-path { opacity: 0.7; }
+}
+
+@keyframes scene-sway { 0%, 100% { rotate: -2.5deg; } 50% { rotate: 2.5deg; } }
+@keyframes scene-waves { from { translate: 0 0; } to { translate: -80px 0; } }
+@keyframes scene-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+@keyframes scene-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.8; } }
+@keyframes scene-birds { from { translate: -40px 6px; } to { translate: 260px -10px; } }
+@keyframes flight { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@keyframes route-flow { to { stroke-dashoffset: -240; } }
+@keyframes hero-rise { from { opacity: 0; translate: 0 16px; } }
+@keyframes postcard-in { from { opacity: 0; translate: 0 24px; rotate: -4deg; } }
+@media (prefers-reduced-motion: no-preference) {
+  .scene-palm { animation: scene-sway 5s ease-in-out infinite; }
+  .scene-waves { animation: scene-waves 6s linear infinite; }
+  .scene-sun { animation: scene-glow 4s ease-in-out infinite; }
+  .scene-birds { animation: scene-birds 16s linear infinite; }
+  .scene-cloud { animation: scene-waves 14s linear infinite alternate; }
+  .scene-windows rect:nth-child(3n) { animation: scene-glow 2.6s ease-in-out infinite; }
+  .trip-scene { animation: scene-float 6s ease-in-out infinite; }
+  .flight-path path { animation: route-flow 12s linear infinite; }
+  .welcome-hero h1, .welcome-hero h2, .name-explainer li, .personal-stats > div, .welcome-actions { animation: hero-rise 700ms var(--ease-out) both; }
+  .welcome-hero h2, .name-explainer li:nth-child(1) { animation-delay: 120ms; }
+  .name-explainer li:nth-child(2), .personal-stats > div:nth-child(2) { animation-delay: 220ms; }
+  .name-explainer li:nth-child(3), .personal-stats > div:nth-child(3) { animation-delay: 320ms; }
+  .welcome-actions { animation-delay: 380ms; }
+  @supports (animation-timeline: view()) {
+    .welcome-postcard { animation: postcard-in linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
+  }
+  .welcome-postcard:hover { rotate: -1.5deg; translate: 0 -4px; transition: rotate 300ms var(--ease-out), translate 300ms var(--ease-out); }
+}
+
+/* ---- Satellite hybrid overhaul (2026-12-08) ---- */
+/* Twilight sky behind the satellite globe: deep indigo overhead warming to a violet-blue horizon,
+   with a soft blue halo that sits behind the Earth at world view. */
+.globe-sky-satellite { background:
+  radial-gradient(ellipse 120% 70% at 50% 115%, oklch(0.42 0.12 300 / 0.55), transparent 60%),
+  radial-gradient(ellipse at 50% 45%, oklch(0.24 0.07 270) 0%, oklch(0.13 0.05 275) 45%, oklch(0.07 0.025 270) 85%); }
+.sky-halo { position: absolute; left: 50%; top: 50%; width: 86vmin; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  background: radial-gradient(circle, transparent 54%, rgb(124 200 255 / 0.32) 61%, rgb(124 200 255 / 0.1) 68%, transparent 74%); filter: blur(6px); }
+@media (prefers-reduced-motion: no-preference) { .sky-halo { animation: halo-breathe 7s ease-in-out infinite; } }
+@keyframes halo-breathe { 50% { opacity: 0.7; scale: 1.03; } }
+.globe-map.look-satellite { background: transparent; }
+
+/* Style pill: one floating segmented control at the bottom-left. */
+.style-pill { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4); }
+.style-pill-option { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--glass-text); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out); }
+.style-pill-option > span:first-child { font-size: 14px; line-height: 1; }
+.style-pill-option[aria-checked="true"] { background: var(--glass-active); color: var(--glass-active-text); box-shadow: 0 1px 6px rgb(0 0 0 / 0.18); }
+.style-pill-night .style-pill-text { display: none; }
+.style-pill-night { padding: 0 10px; }
+.style-pill-option:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+@media (max-width: 767px) {
+  .style-pill { flex-direction: column; border-radius: 24px; }
+  .style-pill-option { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .style-pill-text { display: none; }
+}
+
+/* Frosted glass: floating toolbars, breadcrumbs and the memory drawer let the globe show through. */
+.wander-app { --glass-bg: rgb(255 252 245 / 0.62); --glass-border: rgb(255 255 255 / 0.55); --glass-shadow: 0 10px 30px rgb(20 24 40 / 0.16), 0 1px 2px rgb(20 24 40 / 0.08); --glass-text: var(--foreground); --glass-active: var(--foreground); --glass-active-text: var(--background); }
+.wander-app.night-theme { --glass-bg: rgb(14 18 38 / 0.55); --glass-border: rgb(255 255 255 / 0.14); --glass-shadow: 0 12px 34px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.06); --glass-text: oklch(0.94 0.01 85); --glass-active: rgb(255 255 255 / 0.92); --glass-active-text: #0b1026; }
+.wander-app .logger-stats, .wander-app .globe-book-title, .wander-app .breadcrumbs, .wander-app .map-legend,
+.wander-app .desktop-memory-panel, .wander-app .mobile-memory-panel, .wander-app .places-sidebar,
+.wander-app .globe-layers > button, .wander-app .map-controls .journal-icon-button, .wander-app .zoom-group .journal-icon-button {
+  background: var(--glass-bg); border-color: var(--glass-border); box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4); }
+.wander-app.night-theme .logger-stats, .wander-app.night-theme .globe-book-title, .wander-app.night-theme .breadcrumbs, .wander-app.night-theme .map-legend,
+.wander-app.night-theme .desktop-memory-panel, .wander-app.night-theme .mobile-memory-panel, .wander-app.night-theme .places-sidebar { color: var(--glass-text); }
+@supports not (backdrop-filter: blur(1px)) { .wander-app { --glass-bg: var(--surface); } }
+
+/* Pulsing glow rings: badges and the active pin breathe so the eye finds them on busy imagery. */
+@media (prefers-reduced-motion: no-preference) {
+  .globe-badge { position: relative; }
+  .globe-badge::after, .memory-marker.is-active .category-pin::after { content: ''; position: absolute; inset: -3px; border-radius: inherit; pointer-events: none; animation: glow-ring 2.6s ease-out infinite; }
+  .memory-marker.is-active .category-pin { position: relative; }
+  @keyframes glow-ring { 0% { box-shadow: 0 0 0 0 rgb(255 210 122 / 0.6); } 70% { box-shadow: 0 0 0 12px rgb(255 210 122 / 0); } 100% { box-shadow: 0 0 0 0 rgb(255 210 122 / 0); } }
+}
+.journey-map.look-satellite .globe-badge-dot { background: #ffc46b; box-shadow: 0 0 0 4px rgb(255 196 107 / 0.25), 0 0 14px #ffc46b; }
+
+/* Credits stay visible (Esri, OpenStreetMap, OpenFreeMap) but small. */
+.journey-map .maplibregl-ctrl-attrib { font-size: 9px; background: var(--glass-bg); backdrop-filter: blur(8px); color: var(--glass-text); max-width: min(70vw, 560px); }
+.journey-map .maplibregl-ctrl-attrib a { color: inherit; }
+.wander-app.night-theme .logger-stats b { color: var(--glass-text); }
+.wander-app.night-theme .logger-stats { color: rgb(235 240 255 / 0.72); }
+.globe-sky:not(.is-world) .sky-halo { display: none; }
+@media (max-width: 767px) { .globe-layers, .globe-journal .globe-layers { bottom: calc(150px + env(safe-area-inset-bottom)); } }
+@media (min-width: 768px) { .sky-halo { width: 58vmin; } }
+
+/* ---- Painted look (storybook map, 2026-12-08) ---- */
+.globe-sky-painted { background: radial-gradient(ellipse at 50% 45%, #fbf4e4 0%, #f4e7cc 55%, #ead8b5 100%); }
+/* Cream clouds that frame the edges and drift slowly; each is a few overlapping soft circles. */
+.paper-cloud { position: absolute; width: 340px; height: 120px; border-radius: 999px; background: #fffaf0; opacity: 0.92; filter: blur(2px);
+  box-shadow: 60px -40px 0 10px #fffaf0, 150px -20px 0 18px #fffaf0, 230px 6px 0 4px #fffaf0, 0 0 40px 10px rgb(255 250 240 / 0.8), inset 0 -14px 24px rgb(214 190 150 / 0.35); }
+.paper-cloud-1 { left: -120px; top: 6%; } .paper-cloud-2 { right: -160px; top: 18%; scale: 1.2; }
+.paper-cloud-3 { left: -90px; bottom: 10%; scale: 1.3; } .paper-cloud-4 { right: -120px; bottom: 4%; } .paper-cloud-5 { left: 38%; top: -70px; scale: 0.9; }
+@media (prefers-reduced-motion: no-preference) {
+  .paper-cloud { animation: paper-drift 38s ease-in-out infinite alternate; }
+  .paper-cloud-2, .paper-cloud-4 { animation-duration: 46s; animation-direction: alternate-reverse; }
+  .paper-cloud-5 { animation-duration: 52s; }
+}
+@keyframes paper-drift { to { translate: 60px 8px; } }
+@media (max-width: 767px) { .paper-cloud { width: 220px; height: 80px; } .paper-cloud-5 { display: none; } }
+/* Paper grain and a soft vignette laid over the map, so flat vector colours read as paint on paper. */
+.journey-map.look-painted { background: transparent; }
+.journey-map.look-painted::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.35 0 0 0 0 0.22 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 50%, transparent 55%, rgb(150 110 60 / 0.18) 100%);
+  mix-blend-mode: multiply; opacity: 0.45; }
+.journey-map.look-painted .maplibregl-canvas { filter: saturate(1.08) contrast(0.97); }
+.journey-map.look-painted .globe-badge-dot { background: #d9774f; box-shadow: 0 0 0 4px rgb(217 119 79 / 0.2); }
+
+/* Live weather chip on badges and pins: emoji, temperature, and a cloud puff or rain when it's grey out. */
+.weather-chip { position: relative; display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; padding: 2px 7px 2px 5px; border-radius: 999px; font-size: 11px; font-weight: 650; color: #4a3426; background: rgb(255 248 232 / 0.92); box-shadow: 0 1px 4px rgb(80 50 20 / 0.18); white-space: nowrap; }
+.weather-chip > span { font-size: 12px; line-height: 1; }
+.globe-pin-button .weather-chip { position: absolute; left: calc(100% - 4px); top: -10px; margin: 0; }
+.weather-puff { display: none; position: absolute; left: -6px; top: -9px; width: 22px; height: 9px; border-radius: 999px; background: #fff; opacity: 0.9; box-shadow: 7px -4px 0 1px #fff, 13px 0 0 0 #fff; pointer-events: none; }
+.weather-cloudy .weather-puff, .weather-rain .weather-puff, .weather-drizzle .weather-puff, .weather-storm .weather-puff, .weather-fog .weather-puff { display: block; }
+.weather-rain .weather-puff, .weather-storm .weather-puff { background: #dfe5ec; box-shadow: 7px -4px 0 1px #dfe5ec, 13px 0 0 0 #dfe5ec; }
+.weather-rain::after, .weather-storm::after, .weather-drizzle::after { content: ''; position: absolute; left: 0; right: 30%; top: 100%; height: 10px; pointer-events: none;
+  background: repeating-linear-gradient(105deg, transparent 0 4px, rgb(90 130 170 / 0.55) 4px 5px); }
+@media (prefers-reduced-motion: no-preference) {
+  .weather-puff { animation: puff-drift 6s ease-in-out infinite alternate; }
+  .weather-rain::after, .weather-storm::after, .weather-drizzle::after { animation: rain-fall 0.6s linear infinite; }
+  .weather-clear > span { display: inline-block; animation: sun-spin 14s linear infinite; }
+}
+@keyframes puff-drift { to { translate: 6px 0; } }
+@keyframes rain-fall { from { background-position: 0 0; } to { background-position: -3px 10px; } }
+@keyframes sun-spin { to { rotate: 360deg; } }
+.night-theme .weather-chip { background: rgb(14 18 38 / 0.85); color: #f4ead6; }
+@media (max-width: 767px) {
+  .style-pill { flex-direction: row; border-radius: 999px; }
+  .style-pill:not(.is-open) .style-pill-option[aria-checked="false"] { display: none; }
+  .style-pill:not(.is-open) .style-pill-option[aria-checked="true"] { background: none; color: var(--glass-text); box-shadow: none; }
+  .style-pill.is-open { animation: pill-open 180ms var(--ease-out); transform-origin: left center; }
+}
+@keyframes pill-open { from { opacity: 0.4; scale: 0.9; } }
+/* Phone navigation (2026-12-07). One toolbar row under the search box, laid out as a flex row so
+   My Places, Invite, Share and Drop Pin can never sit on top of each other, with the World >
+   country > state trail on its own line below it. On larger screens the wrapper is invisible
+   and every piece keeps its own desktop position. */
+.journey-toolbar { display: contents; }
+@media (max-width: 767px) {
+  .globe-journal .journey-toolbar { position: absolute; z-index: 21; top: 122px; left: 15px; right: 15px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; pointer-events: none; }
+  .globe-journal .journey-toolbar > *, .globe-journal .journey-toolbar .logger-left-tools > * { pointer-events: auto; }
+  .globe-journal .journey-toolbar .logger-left-tools { display: contents; }
+  .globe-journal .journey-toolbar .region-tools { position: static; display: flex; gap: 8px; max-width: none; pointer-events: none; }
+  .globe-journal .journey-toolbar .region-tools > * { pointer-events: auto; }
+  .globe-journal .journey-toolbar .region-tools:empty { display: none; }
+  .globe-journal .journey-toolbar .drop-pin-toggle { position: static; margin-left: auto; height: 40px; }
+  .globe-journal .journey-toolbar::after { content: ''; order: 9; flex-basis: 100%; height: 0; margin-top: -8px; }
+  /* The trail is the only way back up a level, so it stays readable and easy to tap, even on the smallest phones. */
+  .globe-journal .journey-toolbar .logger-breadcrumb { display: flex; order: 10; max-width: 100%; width: max-content; margin-top: 0; overflow-x: auto; padding: 2px 4px; }
+  .globe-journal .journey-toolbar .logger-breadcrumb > svg { display: block; width: 12px; height: 12px; }
+  .globe-journal .journey-toolbar .logger-breadcrumb button { min-height: 36px; height: 36px; font-size: 12px; max-width: 120px; padding: 0 8px; flex-shrink: 0; }
+  .globe-journal .journey-toolbar .logger-breadcrumb button svg { width: 14px; height: 14px; }
+  .globe-journal .invite-button span { display: none; }
+  .globe-journal .invite-button, .globe-journal .share-region-button { width: 40px; min-width: 40px; height: 40px; padding: 0; justify-content: center; position: relative; }
+  .globe-journal .share-region-button span { display: none; }
+  .globe-journal .invite-button .plan-status { position: absolute; top: 4px; right: 4px; }
+  /* A state view adds a category bar at the bottom: lift the globe buttons above it. */
+  .globe-journal:has(.globe-category-filter) .globe-layers { bottom: calc(160px + env(safe-area-inset-bottom)); }
+  .globe-journal:has(.globe-category-filter) .map-controls { bottom: calc(160px + env(safe-area-inset-bottom)); }
+  .globe-category-filter button { width: 40px; height: 40px; }
+  /* Close buttons big enough for a thumb. */
+  .memory-close { width: 40px; height: 40px; }
+  .memory-edit { right: 62px; height: 40px; }
+  .dialog-close { top: 6px; right: 6px; padding: 12px; }
+}
+@media (max-width: 359px) {
+  /* Smallest phones: Drop Pin and My Places shrink so the row still fits on one line. */
+  .globe-journal .journey-toolbar .drop-pin-toggle { font-size: 0; gap: 0; width: 40px; padding: 0; }
+  .globe-journal .journey-toolbar .drop-pin-toggle svg { width: 18px; height: 18px; }
+  .globe-journal .journey-toolbar { gap: 6px; }
+}
+
+/* ---- Map screen hierarchy (2026-12-09): one main action, search + filter together, layers in one menu ---- */
+/* Search and its category filter sit side by side; the categories drop down under them on demand. */
+.search-cluster { display: flex; align-items: flex-start; gap: 8px; min-width: 0; width: 100%; }
+.search-cluster > .place-search, .search-cluster > .globe-book-title { flex: 1; min-width: 0; }
+.filter-anchor { position: relative; display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.filter-chip { height: 47px; gap: 7px; padding: 0 14px; font-size: 12px; border-radius: 7px; box-shadow: var(--shadow-floating); }
+.filter-chip.is-active { color: var(--primary); border-color: var(--primary); background: var(--journal-tint); }
+.filter-clear { width: 32px; height: 32px; }
+.globe-category-filter.is-dropdown { position: absolute; top: calc(100% + 8px); right: 0; left: auto; bottom: auto; transform: none; z-index: 45; flex-wrap: wrap; width: max-content; max-width: min(460px, calc(100vw - 32px)); box-shadow: var(--shadow-floating); }
+.globe-journal:has(.globe-book-title) .filter-chip { height: auto; align-self: stretch; }
+
+/* The one main action: bottom centre, big, with its three ways in. */
+.add-place { position: absolute; z-index: 30; left: 50%; bottom: 34px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.add-place-button { height: 54px; padding: 0 28px; gap: 10px; border-radius: 999px; font-size: 15px; font-weight: 650; box-shadow: 0 10px 28px color-mix(in oklch, var(--primary) 40%, transparent), 0 2px 6px rgb(0 0 0 / 0.12); }
+.add-place-button svg { width: 20px; height: 20px; }
+.add-place-menu { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-floating); min-width: 230px; }
+.add-place-menu > button { justify-content: flex-start; height: 44px; gap: 10px; font-size: 13px; box-shadow: none; }
+@media (prefers-reduced-motion: no-preference) { .add-place-menu { animation: menu-up 180ms var(--ease-out); transform-origin: bottom center; } }
+@keyframes menu-up { from { opacity: 0; translate: 0 8px; scale: 0.97; } }
+.wander-app:has(.add-place) .map-legend:not(.is-inline) { display: none; }
+
+/* Layers: one button, everything about how the globe looks inside it. */
+.globe-layers { gap: 8px; }
+.layers-button { position: relative; }
+.layers-dot { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--primary); }
+.layers-panel { position: absolute; left: 0; bottom: calc(100% + 8px); width: 300px; max-width: calc(100vw - 32px); display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-floating); z-index: 40; color: var(--foreground); }
+.layers-heading { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-foreground); font-weight: 650; }
+.look-panel.is-inline { position: static; padding: 0; box-shadow: none; background: none; justify-content: space-between; }
+.layer-toggle { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.layer-toggle svg { width: 16px; height: 16px; color: var(--muted-foreground); }
+.layer-toggle small { display: block; font-size: 10px; font-weight: 400; color: var(--muted-foreground); }
+.layer-toggle input { width: 36px; height: 20px; accent-color: var(--primary); }
+.season-panel.is-inline { box-shadow: none; padding: 8px 10px; }
+.map-legend.is-inline { position: static; transform: none; display: flex; gap: 14px; padding: 8px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; font-size: 11px; }
+.night-theme .layers-panel, .night-theme .add-place-menu { background: rgb(18 24 46); color: oklch(0.94 0.01 85); border-color: rgb(255 255 255 / 0.14); }
+.night-theme .layers-panel .look-option { color: inherit; }
+
+@media (max-width: 767px) {
+  .search-cluster { grid-column: 1 / -1; grid-row: 2; }
+  .search-cluster .place-search { grid-column: auto; grid-row: auto; }
+  .filter-chip { height: 46px; width: 46px; padding: 0; justify-content: center; }
+  .filter-chip span { display: none; }
+  .filter-chip.is-active { width: auto; padding: 0 10px; } .filter-chip.is-active span { display: inline; }
+  .globe-category-filter.is-dropdown { right: 0; gap: 4px; }
+  .add-place { bottom: calc(22px + env(safe-area-inset-bottom)); }
+  .add-place-button { height: 52px; }
+  /* Phones pinch to zoom: no zoom buttons, and the layers button stays a single round icon. */
+  .globe-journal .map-controls .zoom-group { display: none; }
+  .globe-journal .globe-layers { bottom: calc(26px + env(safe-area-inset-bottom)); }
+  .globe-journal .layers-panel { position: fixed; left: 12px; right: 12px; bottom: calc(86px + env(safe-area-inset-bottom)); width: auto; max-width: none; }
+}
+/* Must-dos: a short swipeable row of things to do at the trip's destination (plan form + plan view) */
+.must-do-strip { display: grid; gap: 8px; min-width: 0; }
+.must-do-heading { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.must-do-heading svg { color: var(--primary); }
+.must-do-heading small { margin-left: auto; font-size: 11px; color: var(--muted-foreground); }
+.must-do-row { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 2px 6px; margin: 0 -2px; list-style: none; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.must-do-card { flex: 0 0 min(220px, 72%); scroll-snap-align: start; display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; text-align: left; transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.must-do-card b { font-size: 14px; line-height: 1.25; }
+.must-do-card p { margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted-foreground); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.must-do-card.added { border-color: var(--primary); background: color-mix(in oklch, var(--primary) 7%, var(--card)); }
+.must-do-tag { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--muted); color: var(--foreground); }
+.must-do-tag.tag-surfing, .must-do-tag.tag-diving, .must-do-tag.tag-beach { background: color-mix(in oklch, #2b8ac4 16%, var(--card)); }
+.must-do-tag.tag-nature, .must-do-tag.tag-trek { background: color-mix(in oklch, #3d8b5a 16%, var(--card)); }
+.must-do-tag.tag-food, .must-do-tag.tag-markets { background: color-mix(in oklch, #d9822b 18%, var(--card)); }
+.must-do-add { margin-top: auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; border-radius: 8px; border: 1px solid var(--primary); color: var(--primary); background: transparent; font-size: 13px; font-weight: 600; cursor: pointer; transition: transform 120ms var(--ease-out), background-color 160ms var(--ease-out); }
+.must-do-add:active { transform: scale(0.97); }
+.must-do-card.added .must-do-add { background: var(--primary); color: var(--primary-foreground); }
+.must-do-add:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.must-do-loading { margin: 0; font-size: 12px; color: var(--muted-foreground); }
+.must-do-credit { margin: 0; font-size: 11px; color: var(--muted-foreground); }
+.must-do-credit a { text-decoration: underline; }
+.must-do-panel { position: absolute; z-index: 31; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(560px, calc(100% - 32px)); display: grid; gap: 6px; padding: 14px 14px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-floating); }
+.must-do-panel .must-do-heading { padding-right: 34px; }
+.must-do-panel .must-do-heading small { margin-left: 0; }
+.must-do-panel .empty-book-close { position: absolute; top: 6px; right: 6px; }
+.must-do-or { font-size: 12px; color: var(--muted-foreground); }
+@media (prefers-reduced-motion: no-preference) { .must-do-panel { animation: must-do-in 320ms var(--ease-out) both; } }
+@keyframes must-do-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+@media (max-width: 767px) {
+  .must-do-panel { bottom: 12px; width: calc(100% - 24px); padding: 12px 10px 10px 12px; }
+  .must-do-card { flex-basis: 74%; }
+  .must-do-or { display: none; }
+}

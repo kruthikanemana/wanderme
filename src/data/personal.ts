@@ -28,7 +28,7 @@ export function personalSummary(books: JourneyBook[], today = new Date(), profil
   const nextTrip = upcoming[0] ?? null;
   const tally = (values: string[]) => [...values.reduce((map, value) => map.set(value, (map.get(value) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
   const regions = tally(visited.map(place => place.region || place.location).filter(Boolean));
-  const dates = visited.map(place => place.date).sort();
+  const dates = visited.map(place => place.date).filter(Boolean).sort();
   return {
     name: profileName || withNames?.travelers[0] || '', travelers: crewBook?.travelers ?? [],
     looks: crewBook ? bookLooks(crewBook) : [],
