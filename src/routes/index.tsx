@@ -18,7 +18,7 @@ import { BookLibrary } from '@/components/journey/BookLibrary';
 import { countdown, personalSummary, tripDates } from '@/data/personal';
 import { useProfile } from '@/hooks/use-profile';
 import { CategoryIcon } from '@/components/journey/CategoryIcon';
-import type { Category } from '@/data/journey';
+import type { Category, Memory } from '@/data/journey';
 export const Route = createFileRoute('/')({
   validateSearch: (search: Record<string, unknown>) => ({ region: typeof search['region'] === 'string' ? search['region'] : '' }),
   head: () => ({ meta: [
@@ -59,9 +59,9 @@ function Welcome() {
   if (region) return <Navigate to="/journey" search={{ region, country: '', mode: 'creator', book: '', action: '' }} hash={hash} replace />;
   function openBook(mode: string, book = '', action = '') { void navigate({ to: '/journey', search: { region: '', country: '', mode, book, action } }); }
   function openSaved(id: string) { void navigate({ to: '/journey/$bookId', params: { bookId: id }, search: { region: '', country: '', mode: 'creator', book: '', action: '' } }); }
-  function createBook(name: string, destination: Destination | null, details: BookDetails): string | null {
+  function createBook(name: string, destination: Destination | null, details: BookDetails, stops: Memory[] = []): string | null {
     try {
-      const created = makeBook(name, [], destination, details); library.update(books => [...books, created]);
+      const created = makeBook(name, stops, destination, details); library.update(books => [...books, created]);
       void navigate({ to: '/journey/$bookId', params: { bookId: created.id }, search: { ...destinationSearch(destination), mode: 'creator', book: '', action: '' } });
       return null;
     } catch (error) { return error instanceof Error ? error.message : 'Couldn’t create your book. Please try again.'; }
