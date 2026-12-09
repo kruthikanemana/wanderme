@@ -1337,3 +1337,37 @@ body:has(.wander-app) { overscroll-behavior: none; }
   }
   .welcome-postcard:hover { rotate: -1.5deg; translate: 0 -4px; transition: rotate 300ms var(--ease-out), translate 300ms var(--ease-out); }
 }
+
+/* Must-dos: a short swipeable row of things to do at the trip's destination (plan form + plan view) */
+.must-do-strip { display: grid; gap: 8px; min-width: 0; }
+.must-do-heading { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.must-do-heading svg { color: var(--primary); }
+.must-do-heading small { margin-left: auto; font-size: 11px; color: var(--muted-foreground); }
+.must-do-row { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 2px 6px; margin: 0 -2px; list-style: none; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.must-do-card { flex: 0 0 min(220px, 72%); scroll-snap-align: start; display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; text-align: left; transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.must-do-card b { font-size: 14px; line-height: 1.25; }
+.must-do-card p { margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted-foreground); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.must-do-card.added { border-color: var(--primary); background: color-mix(in oklch, var(--primary) 7%, var(--card)); }
+.must-do-tag { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--muted); color: var(--foreground); }
+.must-do-tag.tag-surfing, .must-do-tag.tag-diving, .must-do-tag.tag-beach { background: color-mix(in oklch, #2b8ac4 16%, var(--card)); }
+.must-do-tag.tag-nature, .must-do-tag.tag-trek { background: color-mix(in oklch, #3d8b5a 16%, var(--card)); }
+.must-do-tag.tag-food, .must-do-tag.tag-markets { background: color-mix(in oklch, #d9822b 18%, var(--card)); }
+.must-do-add { margin-top: auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; border-radius: 8px; border: 1px solid var(--primary); color: var(--primary); background: transparent; font-size: 13px; font-weight: 600; cursor: pointer; transition: transform 120ms var(--ease-out), background-color 160ms var(--ease-out); }
+.must-do-add:active { transform: scale(0.97); }
+.must-do-card.added .must-do-add { background: var(--primary); color: var(--primary-foreground); }
+.must-do-add:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.must-do-loading { margin: 0; font-size: 12px; color: var(--muted-foreground); }
+.must-do-credit { margin: 0; font-size: 11px; color: var(--muted-foreground); }
+.must-do-credit a { text-decoration: underline; }
+.must-do-panel { position: absolute; z-index: 31; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(560px, calc(100% - 32px)); display: grid; gap: 6px; padding: 14px 14px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-floating); }
+.must-do-panel .must-do-heading { padding-right: 34px; }
+.must-do-panel .must-do-heading small { margin-left: 0; }
+.must-do-panel .empty-book-close { position: absolute; top: 6px; right: 6px; }
+.must-do-or { font-size: 12px; color: var(--muted-foreground); }
+@media (prefers-reduced-motion: no-preference) { .must-do-panel { animation: must-do-in 320ms var(--ease-out) both; } }
+@keyframes must-do-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+@media (max-width: 767px) {
+  .must-do-panel { bottom: 12px; width: calc(100% - 24px); padding: 12px 10px 10px 12px; }
+  .must-do-card { flex-basis: 74%; }
+  .must-do-or { display: none; }
+}
