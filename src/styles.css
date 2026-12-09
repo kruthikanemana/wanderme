@@ -1393,3 +1393,52 @@ body:has(.wander-app) { overscroll-behavior: none; }
 .globe-sky:not(.is-world) .sky-halo { display: none; }
 @media (max-width: 767px) { .globe-layers, .globe-journal .globe-layers { bottom: calc(150px + env(safe-area-inset-bottom)); } }
 @media (min-width: 768px) { .sky-halo { width: 58vmin; } }
+
+/* ---- Painted look (storybook map, 2026-12-08) ---- */
+.globe-sky-painted { background: radial-gradient(ellipse at 50% 45%, #fbf4e4 0%, #f4e7cc 55%, #ead8b5 100%); }
+/* Cream clouds that frame the edges and drift slowly; each is a few overlapping soft circles. */
+.paper-cloud { position: absolute; width: 340px; height: 120px; border-radius: 999px; background: #fffaf0; opacity: 0.92; filter: blur(2px);
+  box-shadow: 60px -40px 0 10px #fffaf0, 150px -20px 0 18px #fffaf0, 230px 6px 0 4px #fffaf0, 0 0 40px 10px rgb(255 250 240 / 0.8), inset 0 -14px 24px rgb(214 190 150 / 0.35); }
+.paper-cloud-1 { left: -120px; top: 6%; } .paper-cloud-2 { right: -160px; top: 18%; scale: 1.2; }
+.paper-cloud-3 { left: -90px; bottom: 10%; scale: 1.3; } .paper-cloud-4 { right: -120px; bottom: 4%; } .paper-cloud-5 { left: 38%; top: -70px; scale: 0.9; }
+@media (prefers-reduced-motion: no-preference) {
+  .paper-cloud { animation: paper-drift 38s ease-in-out infinite alternate; }
+  .paper-cloud-2, .paper-cloud-4 { animation-duration: 46s; animation-direction: alternate-reverse; }
+  .paper-cloud-5 { animation-duration: 52s; }
+}
+@keyframes paper-drift { to { translate: 60px 8px; } }
+@media (max-width: 767px) { .paper-cloud { width: 220px; height: 80px; } .paper-cloud-5 { display: none; } }
+/* Paper grain and a soft vignette laid over the map, so flat vector colours read as paint on paper. */
+.journey-map.look-painted { background: transparent; }
+.journey-map.look-painted::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.35 0 0 0 0 0.22 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 50%, transparent 55%, rgb(150 110 60 / 0.18) 100%);
+  mix-blend-mode: multiply; opacity: 0.45; }
+.journey-map.look-painted .maplibregl-canvas { filter: saturate(1.08) contrast(0.97); }
+.journey-map.look-painted .globe-badge-dot { background: #d9774f; box-shadow: 0 0 0 4px rgb(217 119 79 / 0.2); }
+
+/* Live weather chip on badges and pins: emoji, temperature, and a cloud puff or rain when it's grey out. */
+.weather-chip { position: relative; display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; padding: 2px 7px 2px 5px; border-radius: 999px; font-size: 11px; font-weight: 650; color: #4a3426; background: rgb(255 248 232 / 0.92); box-shadow: 0 1px 4px rgb(80 50 20 / 0.18); white-space: nowrap; }
+.weather-chip > span { font-size: 12px; line-height: 1; }
+.globe-pin-button .weather-chip { position: absolute; left: calc(100% - 4px); top: -10px; margin: 0; }
+.weather-puff { display: none; position: absolute; left: -6px; top: -9px; width: 22px; height: 9px; border-radius: 999px; background: #fff; opacity: 0.9; box-shadow: 7px -4px 0 1px #fff, 13px 0 0 0 #fff; pointer-events: none; }
+.weather-cloudy .weather-puff, .weather-rain .weather-puff, .weather-drizzle .weather-puff, .weather-storm .weather-puff, .weather-fog .weather-puff { display: block; }
+.weather-rain .weather-puff, .weather-storm .weather-puff { background: #dfe5ec; box-shadow: 7px -4px 0 1px #dfe5ec, 13px 0 0 0 #dfe5ec; }
+.weather-rain::after, .weather-storm::after, .weather-drizzle::after { content: ''; position: absolute; left: 0; right: 30%; top: 100%; height: 10px; pointer-events: none;
+  background: repeating-linear-gradient(105deg, transparent 0 4px, rgb(90 130 170 / 0.55) 4px 5px); }
+@media (prefers-reduced-motion: no-preference) {
+  .weather-puff { animation: puff-drift 6s ease-in-out infinite alternate; }
+  .weather-rain::after, .weather-storm::after, .weather-drizzle::after { animation: rain-fall 0.6s linear infinite; }
+  .weather-clear > span { display: inline-block; animation: sun-spin 14s linear infinite; }
+}
+@keyframes puff-drift { to { translate: 6px 0; } }
+@keyframes rain-fall { from { background-position: 0 0; } to { background-position: -3px 10px; } }
+@keyframes sun-spin { to { rotate: 360deg; } }
+.night-theme .weather-chip { background: rgb(14 18 38 / 0.85); color: #f4ead6; }
+@media (max-width: 767px) {
+  .style-pill { flex-direction: row; border-radius: 999px; }
+  .style-pill:not(.is-open) .style-pill-option[aria-checked="false"] { display: none; }
+  .style-pill:not(.is-open) .style-pill-option[aria-checked="true"] { background: none; color: var(--glass-text); box-shadow: none; }
+  .style-pill.is-open { animation: pill-open 180ms var(--ease-out); transform-origin: left center; }
+}
+@keyframes pill-open { from { opacity: 0.4; scale: 0.9; } }
