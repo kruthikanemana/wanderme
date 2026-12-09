@@ -3,7 +3,7 @@ import { createFileRoute, Navigate, useLocation } from '@tanstack/react-router';
 import { ArrowRight, BookOpen, CalendarDays, Earth, Heart, MapPin, Moon, Plus, Share2, Sparkles, Stamp, Sun, Users } from 'lucide-react';
 import { GlobeSky } from '@/components/journey/GlobeSky';
 import { TripScene, featuredPlace, sceneFor } from '@/components/journey/TripScene';
-import { saveLook, savedLook, type GlobeLook } from '@/lib/globe-look';
+import { saveLook, savedLook, vectorLook, type GlobeLook } from '@/lib/globe-look';
 import { Button } from '@/components/ui/button';
 import { TravelerGroup } from '@/components/journey/Traveler';
 import { Traveler } from '@/components/journey/Traveler';
@@ -39,8 +39,8 @@ function Welcome() {
   const [nameError, setNameError] = useState('');
   // One light/dark switch for the whole app: dark is the night globe, light is the sunny map.
   const [look, setLook] = useState<GlobeLook>(() => typeof window === 'undefined' ? 'map' : savedLook());
-  const dark = look !== 'map';
-  function toggleTheme() { const next: GlobeLook = dark ? 'map' : 'night'; setLook(next); saveLook(next); }
+  const dark = !vectorLook(look);
+  function toggleTheme() { const next: GlobeLook = dark ? 'map' : 'satellite'; setLook(next); saveLook(next); }
   // A postcard from the visitor's favourite region: their own photo, or a scene that fits it.
   const scene = useMemo(() => {
     const visited = library.books.filter(book => book.kind !== 'planning').flatMap(book => book.places);
