@@ -41,37 +41,37 @@
 }
 
 /* Themes: token overrides only. */
-.welcome-page[data-landing-theme="monsoon"] {
+.welcome-page.theme-day[data-landing-theme="monsoon"] {
   --background: oklch(0.27 0.025 230); --foreground: oklch(0.94 0.01 220); --primary: oklch(0.76 0.1 180); --primary-foreground: oklch(0.2 0.03 230);
   --journal-green: oklch(0.84 0.06 180); --muted-foreground: oklch(0.74 0.02 225); --surface: oklch(0.32 0.025 230); --accent: oklch(0.35 0.03 225);
   --border: oklch(1 0 0 / 13%); --journal-tint: oklch(0.33 0.03 220); color-scheme: dark;
 }
-.welcome-page[data-landing-theme="night"] {
+.welcome-page.theme-day[data-landing-theme="night"] {
   --background: oklch(0.18 0.04 270); --foreground: oklch(0.95 0.01 260); --primary: oklch(0.83 0.13 85); --primary-foreground: oklch(0.2 0.04 270);
   --journal-green: oklch(0.86 0.08 85); --muted-foreground: oklch(0.74 0.03 265); --surface: oklch(0.24 0.045 270); --accent: oklch(0.28 0.05 270);
   --border: oklch(1 0 0 / 13%); --journal-tint: oklch(0.26 0.05 270); color-scheme: dark;
 }
-.welcome-page[data-landing-theme="sunset"] {
+.welcome-page.theme-day[data-landing-theme="sunset"] {
   --background: oklch(0.965 0.03 65); --foreground: oklch(0.3 0.05 40); --primary: oklch(0.64 0.18 35); --journal-green: oklch(0.5 0.12 40);
   --muted-foreground: oklch(0.52 0.05 45); --surface: oklch(0.985 0.015 70); --accent: oklch(0.92 0.05 60); --border: oklch(0.87 0.04 60); --journal-tint: oklch(0.93 0.04 60);
 }
-.welcome-page[data-landing-theme="forest"] {
+.welcome-page.theme-day[data-landing-theme="forest"] {
   --background: oklch(0.965 0.02 140); --foreground: oklch(0.28 0.04 150); --primary: oklch(0.52 0.11 150); --journal-green: oklch(0.4 0.07 150);
   --muted-foreground: oklch(0.5 0.03 150); --surface: oklch(0.985 0.01 130); --accent: oklch(0.92 0.035 140); --border: oklch(0.87 0.03 140); --journal-tint: oklch(0.93 0.03 140);
 }
-.welcome-page[data-landing-theme="ocean"] {
+.welcome-page.theme-day[data-landing-theme="ocean"] {
   --background: oklch(0.965 0.02 220); --foreground: oklch(0.28 0.05 245); --primary: oklch(0.56 0.14 240); --journal-green: oklch(0.42 0.09 230);
   --muted-foreground: oklch(0.52 0.04 235); --surface: oklch(0.99 0.008 220); --accent: oklch(0.92 0.04 220); --border: oklch(0.87 0.03 225); --journal-tint: oklch(0.93 0.03 220);
 }
-.welcome-page[data-landing-theme="blossom"] {
+.welcome-page.theme-day[data-landing-theme="blossom"] {
   --background: oklch(0.97 0.02 350); --foreground: oklch(0.32 0.05 340); --primary: oklch(0.64 0.15 355); --journal-green: oklch(0.48 0.1 330);
   --muted-foreground: oklch(0.55 0.05 340); --surface: oklch(0.99 0.01 350); --accent: oklch(0.93 0.04 350); --border: oklch(0.89 0.03 350); --journal-tint: oklch(0.94 0.03 350);
 }
-.welcome-page[data-landing-theme="desert"] {
+.welcome-page.theme-day[data-landing-theme="desert"] {
   --background: oklch(0.95 0.035 75); --foreground: oklch(0.32 0.05 50); --primary: oklch(0.6 0.14 45); --journal-green: oklch(0.45 0.08 60);
   --muted-foreground: oklch(0.52 0.05 60); --surface: oklch(0.985 0.02 80); --accent: oklch(0.91 0.05 70); --border: oklch(0.86 0.045 70); --journal-tint: oklch(0.92 0.04 70);
 }
-.welcome-page[data-landing-theme] { color: var(--foreground); }
+.welcome-page.theme-day[data-landing-theme] { color: var(--foreground); }
 
 /* Fonts */
 .welcome-page[data-landing-font="modern"] { --font-display: "DM Sans", sans-serif; }
@@ -85,7 +85,7 @@
 .landing-hero-fx { display: none; }
 .welcome-page:not([data-landing-hero="journal"]) .welcome-hero-image { display: none; }
 .welcome-page:not([data-landing-hero="journal"]) .landing-hero-fx { display: block; position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-.welcome-page:not([data-landing-hero="journal"]) .personal-hero > :not(.landing-hero-fx) { position: relative; z-index: 1; }
+.welcome-page:not([data-landing-hero="journal"]) .personal-hero > :is(.personal-hero-copy, .hero-stage) { position: relative; z-index: 1; }
 .welcome-page:not([data-landing-hero="journal"]) .welcome-book-signature { z-index: 1; }
 .welcome-page:not([data-landing-hero="journal"]) .welcome-hero:not(.personal-hero) { background: linear-gradient(160deg, var(--accent), var(--background) 75%); }
 
@@ -156,3 +156,4 @@
 .landing-customizer-skipped ul { display: grid; gap: 3px; }
 .landing-customizer-skipped li { display: flex; gap: 7px; align-items: baseline; }
 .landing-customizer-skipped li::before { content: "–"; color: var(--primary); font-weight: 700; }
+.theme-night .landing-customize-trigger { color: inherit; border-color: rgb(255 255 255 / 0.35); }
