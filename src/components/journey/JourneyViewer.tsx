@@ -2,7 +2,7 @@ import { globeLooks, saveLook, savedLook, vectorLook, type GlobeLook } from '@/l
 import { fetchWeather, type PlaceWeather } from '@/lib/weather';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ClientOnly, Link, useLocation, useNavigate, useSearch } from '@tanstack/react-router';
-import { CloudSun, ArrowUpDown, Camera, ChevronRight, Earth, Heart, SunMedium, Leaf, Users, CalendarDays, List, MapPin, Minus, Plus, RotateCcw, X, Check, LocateFixed, LoaderCircle, Share2, BookOpen, Sparkles, Search, BookmarkPlus } from 'lucide-react';
+import { CloudSun, ArrowUpDown, Camera, ChevronRight, Earth, Heart, SunMedium, Leaf, Users, CalendarDays, List, MapPin, Minus, Plus, X, Check, LocateFixed, LoaderCircle, Share2, BookOpen, Sparkles, Search, BookmarkPlus, Layers, SlidersHorizontal } from 'lucide-react';
 import type { Map as GlobeMap } from 'maplibre-gl';
 import { Button } from '@/components/ui/button';
 import { MemoryPanel } from '@/components/journey/MemoryPanel';
@@ -21,11 +21,15 @@ import { regionOf, type ShareMeta } from '@/data/regions';
 import { packShare, picksToPlan, unpackShare } from '@/lib/share-link';
 import { findGazetteerPlace, loadGazetteer, nearestGazetteer } from '@/data/gazetteer';
 import { readProfile } from '@/hooks/use-profile';
+import { useBackCloses } from '@/hooks/use-back-closes';
 const OFFLINE_ONLY = import.meta.env['VITE_OFFLINE_SEARCH'] === '1';
 const formatMonth = (date: string) => new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 import { countryFocus, groupPlaces, visibleGlobePlaces } from '@/data/globe';
 import { TryFirst } from '@/components/journey/TryFirst';
 import { destinationSearch, type Destination } from '@/data/destinations';
+import { mustDoToPlace, type MustDo } from '@/data/must-dos';
+import { normalize } from '@/data/gazetteer';
+import { MustDoStrip } from './MustDoStrip';
 import { useBooks } from '@/hooks/use-books';
 import { addBookPlace, inTravelOrder, reorderBookPlaces, setBookDateOrder, removeBookPlace, updateBookPlace, bookLooks, placeCrew, makeBook, parseTravelers, setBookCrew, type BookDetails } from '@/data/books';
 import { CrewEditor } from '@/components/journey/TryFirst';
@@ -34,7 +38,6 @@ import { seasons } from '@/data/sky';
 import type { Look } from '@/data/looks';
 import { countdown, daysUntil, tripDates } from '@/data/personal';
 const lookLabels: Record<GlobeLook, string> = { satellite: 'Satellite 3D', painted: 'Painted', map: 'Warm Journal', night: 'Night' };
-const lookEmoji: Record<GlobeLook, string> = { satellite: '🛰', painted: '🎨', map: '🗺', night: '🌙' };
 // A message to show once the next book opens (navigating to another book remounts this view).
 let carriedNotice = { bookId: '', message: '', until: 0 };
 const localToday = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; };
@@ -73,8 +76,12 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
   const [copyUrl, setCopyUrl] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
   const [globeLook, setGlobeLook] = useState<GlobeLook>(() => typeof window === 'undefined' ? 'map' : savedLook());
+
+  // One main action (Add a place) and two tucked-away menus: map layers, and the category filter by the search bar.
+  const [addOpen, setAddOpen] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
   const nightTheme = !vectorLook(globeLook);
-  const [pillOpen, setPillOpen] = useState(false);
   // Live weather on each place. On by default in the painted look, where it reads like a storybook forecast.
   const [weatherOn, setWeatherOn] = useState<boolean | null>(null);
   const showWeather = weatherOn ?? globeLook === 'painted';
@@ -93,6 +100,8 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
   const [daylight, setDaylight] = useState(false);
   const planningBook = activeBook?.kind === 'planning' ? activeBook : null;
   const [inviteOpen, setInviteOpen] = useState(false);
+  // Must-dos for a plan with a destination: open by itself while the plan is still empty.
+  const [mustDoOpen, setMustDoOpen] = useState<boolean | null>(null);
   const planStatus = useSharedPlan(activeBook, loaded && !storageError, library.update);
   const sharedPlan = activeBook?.shared;
   // Changes to a shared plan go to everyone; the local copy updates at once and the next sync confirms it.
@@ -101,6 +110,19 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
   // Planning books open the seasons view on the trip's month; otherwise it starts on this month.
   const defaultMonth = planningBook?.tripStart ? Number(planningBook.tripStart.slice(5, 7)) : new Date().getMonth() + 1;
   const [seasonMonth, setSeasonMonth] = useState<number | null>(null);
+  // Phone back gesture closes whatever is open on top of the globe before it leaves the book.
+  useBackCloses(listOpen, () => { setListOpen(false); setArranging(false); });
+  useBackCloses(drawerOpen && !!active, () => { pendingSelection.current = null; setDrawerOpen(false); setActive(null); });
+  useBackCloses(!!draft, () => setDraft(null));
+  useBackCloses(!!editing, () => setEditing(null));
+  useBackCloses(addOpen, () => setAddOpen(false));
+  useBackCloses(layersOpen, () => setLayersOpen(false));
+  useBackCloses(filterOpen, () => setFilterOpen(false));
+  useBackCloses(dropMode, () => setDropMode(false));
+  useBackCloses(shareOpen, () => setShareOpen(false));
+  useBackCloses(inviteOpen, () => setInviteOpen(false));
+  useBackCloses(crewOpen, () => setCrewOpen(false));
+  useBackCloses(onboarding, () => setOnboarding(false));
   const token = useRef(0);
   const locateToken = useRef(0);
   const previousRegion = useRef<string | null>(null);
@@ -299,6 +321,24 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
     setSavedNotice(`${editing.place} deleted`); setEditing(null); setActive(null); setDrawerOpen(false);
     return null;
   }
+  const mustDoDestination = creator && sharedPlaces === null && planningBook?.startingDestination ? planningBook.startingDestination : null;
+  const showMustDos = !!mustDoDestination && loaded && !draft && !editing && !dropMode && (mustDoOpen ?? !allPlaces.length);
+  const inPlan = (item: MustDo) => (activeBook?.places ?? []).find(place => normalize(place.place) === normalize(item.name) && Math.abs(place.coordinates[0] - item.coordinates[0]) < 0.05 && Math.abs(place.coordinates[1] - item.coordinates[1]) < 0.05);
+  function toggleMustDo(item: MustDo) {
+    if (!loaded || storageError) return;
+    const existing = inPlan(item);
+    try {
+      if (existing) {
+        library.update(books => removeBookPlace(books, bookId, existing.id));
+        if (sharedPlan) syncShared(removeSharedPlace(existing.id));
+        setSavedNotice(`${item.name} removed from the plan`); return;
+      }
+      const place = mustDoToPlace(item);
+      library.update(books => addBookPlace(books, bookId, place));
+      if (sharedPlan) syncShared(addSharedPlace(sharedPlan.planId, place, sharedPlan.me));
+      setSavedNotice(`${item.name} added to the plan`);
+    } catch (error) { setActionError(error instanceof Error ? error.message : 'Couldn’t change the plan.'); }
+  }
   function savePlace(place: Memory): string | null {
     if (!loaded) return 'Your saved places are still loading. Please try again.';
     if (storageError) return 'Your existing saved places couldn’t be read. Saving is paused to protect them.';
@@ -343,9 +383,9 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
     if (action === 'search') document.querySelector<HTMLInputElement>('[aria-label="Search places"]')?.focus();
     void navigate({ search: previous => ({ ...previous, action: '' }), replace: true });
   }, [creator, map, action]);
-  function completeOnboarding(name: string, destination: Destination | null, details: BookDetails): string | null {
+  function completeOnboarding(name: string, destination: Destination | null, details: BookDetails, stops: Memory[] = []): string | null {
     try {
-      const created = makeBook(name, [], destination, details); library.update(books => [...books, created]);
+      const created = makeBook(name, stops, destination, details); library.update(books => [...books, created]);
       void navigate({ to: '/journey/$bookId', params: { bookId: created.id }, search: { ...destinationSearch(destination), mode: 'creator', book: '', action: '' }, hash: '' });
       return null;
     } catch (error) { return error instanceof Error ? error.message : 'Couldn’t create your book.'; }
@@ -355,11 +395,21 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
   return <main className={`wander-app place-logger globe-journal ${nightTheme ? 'night-theme' : ''} ${creator ? 'creator-mode' : 'sample-mode'} ${drawerOpen ? 'memory-open' : ''} ${draft ? 'logging-open' : ''}`}>
     <GlobeSky look={globeLook} world={!country && !region && !active && !draft} />
     <ClientOnly fallback={<MapLoading />}><Suspense fallback={<MapLoading />}><JourneyMap places={visiblePlaces} country={country} region={region} onCountry={selectCountry} onRegion={(value, targetCountry) => { void navigate({ search: previous => ({ ...previous, country: targetCountry, region: value }), hash: sharedHash }); }} looks={placeLooks} look={globeLook} daylight={daylight} weather={showWeather ? weather : null} seasonMonth={seasonMonth} active={active} focus={focus} draft={draft} dropMode={dropMode} onDrop={startLog} onMemory={selectMemory} onReady={onReady} onDraftCountry={onDraftCountry} /></Suspense></ClientOnly>
-    <header className="logger-header"><div className="logger-identity"><Button asChild variant="ghost" className="logger-brand brand" aria-label="Home — WanderMe"><Link to="/" search={{ region: '' }}><MapPin /><span className="brand-word">WanderMe<span className="text-primary">.</span></span></Link></Button><label className="sr-only" htmlFor="book-switcher">Switch journey book</label><select id="book-switcher" aria-label="Switch journey book" value={bookId || 'sample'} disabled={!loaded || !!storageError} onChange={event => { const id = event.target.value; if (id === 'sample') void navigate({ to: '/journey', search: { region: '', country: '', mode: 'sample', book: '', action: '' }, hash: '' }); else void navigate({ to: '/journey/$bookId', params: { bookId: id }, search: { region: '', country: '', mode: 'creator', book: '', action: '' }, hash: '' }); }}><option value="sample">{sharedPlaces !== null ? 'Shared recommendations' : 'Sample Journey'}</option>{library.books.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>{creator ? <PlaceSearch onSelect={startLog} near={() => { if (!map) return null; const c = map.getCenter(); return { lat: c.lat, lng: c.lng, zoom: map.getZoom() }; }} onScope={place => setFocus({ coordinates: place.coordinates, zoom: place.zoom, token: ++token.current })} /> : <div className="globe-book-title"><BookOpen />{sharedPlaces !== null ? <span>{shareMeta.from ? `${shareMeta.from}’s ${region ? `${region} ` : ''}picks` : 'Shared recommendations'}<small>{[shareMeta.book, `${sharedPlaces.length} ${sharedPlaces.length === 1 ? 'place' : 'places'} from a friend`].filter(Boolean).join(' · ')}</small></span> : <span>Sample Journey<small>India & Thailand · Four little memories</small></span>}</div>}<div className="logger-stats" aria-label="Place statistics"><Earth size={14} />{planningBook && sharedPlaces === null ? <><b>{stats.places}</b> {stats.places === 1 ? 'place' : 'places'} to see</> : <><b>{stats.countries}</b> {stats.countries === 1 ? 'Country' : 'Countries'}<span>•</span><b>{stats.places}</b> {stats.places === 1 ? 'Place' : 'Places'}</>}</div></header>
+    <header className="logger-header"><div className="logger-identity"><Button asChild variant="ghost" className="logger-brand brand" aria-label="Home — WanderMe"><Link to="/" search={{ region: '' }}><MapPin /><span className="brand-word">WanderMe<span className="text-primary">.</span></span></Link></Button><label className="sr-only" htmlFor="book-switcher">Switch journey book</label><select id="book-switcher" aria-label="Switch journey book" value={bookId || 'sample'} disabled={!loaded || !!storageError} onChange={event => { const id = event.target.value; if (id === 'sample') void navigate({ to: '/journey', search: { region: '', country: '', mode: 'sample', book: '', action: '' }, hash: '' }); else void navigate({ to: '/journey/$bookId', params: { bookId: id }, search: { region: '', country: '', mode: 'creator', book: '', action: '' }, hash: '' }); }}><option value="sample">{sharedPlaces !== null ? 'Shared recommendations' : 'Sample Journey'}</option>{library.books.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div><div className="search-cluster">{creator ? <PlaceSearch onSelect={startLog} near={() => { if (!map) return null; const c = map.getCenter(); return { lat: c.lat, lng: c.lng, zoom: map.getZoom() }; }} onScope={place => setFocus({ coordinates: place.coordinates, zoom: place.zoom, token: ++token.current })} /> : <div className="globe-book-title"><BookOpen />{sharedPlaces !== null ? <span>{shareMeta.from ? `${shareMeta.from}’s ${region ? `${region} ` : ''}picks` : 'Shared recommendations'}<small>{[shareMeta.book, `${sharedPlaces.length} ${sharedPlaces.length === 1 ? 'place' : 'places'} from a friend`].filter(Boolean).join(' · ')}</small></span> : <span>Sample Journey<small>India & Thailand · Four little memories</small></span>}</div>}<div className="filter-anchor"><Button variant="journalIcon" className={`filter-chip ${category ? 'is-active' : ''}`} aria-expanded={filterOpen} aria-controls="category-filter" onClick={() => setFilterOpen(v => !v)} title="Filter places by category">{category ? <><CategoryIcon category={category} /><span>{category}</span></> : <><SlidersHorizontal /><span>Filter</span></>}</Button>{category && <Button variant="ghost" size="icon" className="filter-clear" aria-label={`Clear ${category} filter`} onClick={() => { setCategory(''); setActive(null); }}><X /></Button>}
+      {filterOpen && <div id="category-filter" className="globe-category-filter is-dropdown" aria-label="Filter places by category"><Button variant="journalIcon" aria-pressed={!category} onClick={() => { setCategory(''); setActive(null); setFilterOpen(false); }}>All</Button>{filterCategories.map(value => <Button key={value} variant="journalIcon" title={value} aria-label={`Filter ${value}`} aria-pressed={category === value} onClick={() => { setCategory(value); setActive(null); setFilterOpen(false); }}><CategoryIcon category={value} /><span>{value}</span></Button>)}</div>}</div></div><div className="logger-stats" aria-label="Place statistics"><Earth size={14} />{planningBook && sharedPlaces === null ? <><b>{stats.places}</b> {stats.places === 1 ? 'place' : 'places'} to see</> : <><b>{stats.countries}</b> {stats.countries === 1 ? 'Country' : 'Countries'}<span>•</span><b>{stats.places}</b> {stats.places === 1 ? 'Place' : 'Places'}</>}</div></header>
+    <div className="journey-toolbar">
     <div className="logger-left-tools"><Button variant="journalIcon" className="my-places-toggle" aria-expanded={listOpen} aria-controls="my-places-list" onClick={() => { setListOpen(v => !v); setArranging(false); setDrawerOpen(false); setDraft(null); }}><List />{sharedPlaces !== null ? 'Shared Places' : 'My Places'}<span className="places-count">{stats.places}</span></Button><nav className="logger-breadcrumb" aria-label="Journey breadcrumb"><Button variant="ghost" size="sm" onClick={worldView}><Earth />World</Button>{(country || region) && <><ChevronRight /><Button variant="ghost" size="sm" onClick={() => selectCountry(country || regionalPlaces[0]?.country || '')}>{country || regionalPlaces[0]?.country || 'Region'}</Button></>}{region && <><ChevronRight /><Button variant="ghost" size="sm" onClick={() => { setActive(null); setDrawerOpen(false); setCategory(''); changeRegion(region); }}>{region}</Button></>}{active && <><ChevronRight /><Button variant="ghost" size="sm" aria-current="page" onClick={() => selectMemory(active)}>{active.place}</Button></>}</nav></div>
-    <div className="region-tools">{planningBook && sharedPlaces === null && <Button variant={sharedPlan ? 'journalIcon' : 'journal'} className="invite-button" onClick={() => setInviteOpen(true)} title="Plan this trip with friends"><Users /><span>{sharedPlan ? `${Math.max(1, sharedPlan.members.length)} planning` : 'Invite friends'}</span>{sharedPlan && <i className={`plan-status plan-${planStatus}`} aria-label={planStatus === 'live' ? 'Up to date' : planStatus === 'offline' ? 'Offline' : 'Syncing'} />}</Button>}{region ? <Button variant="journalIcon" className="share-region-button" onClick={() => setShareOpen(true)} disabled={!regionalPlaces.length} title={`Share ${region}`}><Share2 /><span>Share {region}</span></Button> : creator && sharedPlaces === null && <Button variant="journalIcon" className="share-region-button" onClick={() => setShareOpen(true)} disabled={!allPlaces.length} title="Share this book"><Share2 /><span>Share</span></Button>}</div>
-    {creator ? <Button variant={dropMode ? 'journal' : 'journalIcon'} className="drop-pin-toggle" aria-pressed={dropMode} onClick={() => { locateToken.current++; setLocating(false); setDropMode(v => !v); setDraft(null); setListOpen(false); setDrawerOpen(false); }}><Plus />{dropMode ? 'Cancel Pin' : 'Drop Pin'}</Button> : sharedPlaces?.length ? <Button variant="journal" className="drop-pin-toggle save-plan-button" onClick={saveSharedPlan}><BookmarkPlus />Save to my plans</Button> : <Button variant="journal" className="drop-pin-toggle" onClick={() => setOnboarding(true)}><Sparkles />Create Your Own</Button>}
-    {creator && !planningBook && !draft && !drawerOpen && <Button variant="journal" className="log-here-button" disabled={locating} onClick={logHere}>{locating ? <LoaderCircle className="search-spinner" /> : <LocateFixed />}{locating ? 'Finding you…' : 'Log Here Now'}</Button>}
+    <div className="region-tools">{planningBook && sharedPlaces === null && <Button variant={sharedPlan ? 'journalIcon' : 'journal'} className="invite-button" onClick={() => setInviteOpen(true)} title="Plan this trip with friends" aria-label={sharedPlan ? `${Math.max(1, sharedPlan.members.length)} planning this trip` : 'Invite friends'}><Users /><span>{sharedPlan ? `${Math.max(1, sharedPlan.members.length)} planning` : 'Invite friends'}</span>{sharedPlan && <i className={`plan-status plan-${planStatus}`} aria-label={planStatus === 'live' ? 'Up to date' : planStatus === 'offline' ? 'Offline' : 'Syncing'} />}</Button>}{region ? <Button variant="journalIcon" className="share-region-button" onClick={() => setShareOpen(true)} disabled={!regionalPlaces.length} title={`Share ${region}`}><Share2 /><span>Share {region}</span></Button> : creator && sharedPlaces === null && <Button variant="journalIcon" className="share-region-button" onClick={() => setShareOpen(true)} disabled={!allPlaces.length} title="Share this book"><Share2 /><span>Share</span></Button>}</div>
+    {creator ? null : sharedPlaces?.length ? <Button variant="journal" className="drop-pin-toggle save-plan-button" onClick={saveSharedPlan}><BookmarkPlus />Save to my plans</Button> : <Button variant="journal" className="drop-pin-toggle" onClick={() => setOnboarding(true)}><Sparkles />Create Your Own</Button>}
+    </div>
+    {creator && !draft && !drawerOpen && !editing && <div className="add-place">
+      {addOpen && !dropMode && <div className="add-place-menu" role="menu" aria-label="Add a place">
+        {!planningBook && <Button role="menuitem" variant="journalIcon" disabled={locating} onClick={() => { setAddOpen(false); logHere(); }}><LocateFixed />I’m here now</Button>}
+        <Button role="menuitem" variant="journalIcon" onClick={() => { setAddOpen(false); const input = document.querySelector<HTMLInputElement>('input[aria-label="Search places"]'); input?.focus(); }}><Search />Search a place</Button>
+        <Button role="menuitem" variant="journalIcon" onClick={() => { setAddOpen(false); setDropMode(true); setListOpen(false); setDrawerOpen(false); }}><MapPin />Drop a pin on the map</Button>
+      </div>}
+      <Button variant="journal" className="add-place-button" aria-haspopup="menu" aria-expanded={addOpen} disabled={locating} onClick={() => { if (dropMode) { setDropMode(false); return; } locateToken.current++; setLocating(false); setAddOpen(v => !v); }}>{locating ? <><LoaderCircle className="search-spinner" />Finding you…</> : dropMode ? <><X />Cancel pin</> : <><Plus />{planningBook ? 'Add to plan' : 'Add a place'}</>}</Button>
+    </div>}
     {listOpen && <aside id="my-places-list" className="places-sidebar" aria-label="My Places"><div className="places-sidebar-header"><div><span className="overview-eyebrow">{sharedPlaces !== null ? (friendName ? `FROM ${friendName.toUpperCase()}` : 'FROM A FRIEND') : planningBook ? 'TRIP PLAN' : 'YOUR LITTLE WORLD'}</span><h1>{region || (sharedPlaces !== null ? shareMeta.book || (friendName ? `${friendName}’s picks` : 'Shared picks') : creator ? bookName : 'Sample Journey')}<span className="text-primary">.</span></h1></div><Button variant="ghost" size="icon" aria-label="Close My Places" onClick={() => { setListOpen(false); setArranging(false); }}><X /></Button></div>{planningBook && sharedPlaces === null && <div className="sidebar-trip"><CalendarDays size={13} /><span>{tripDates(planningBook)}{planningBook.tripStart ? ` · ${countdown(daysUntil(planningBook.tripStart))}` : ''}</span>{(sharedPlan?.members.length || planningBook.travelers.length) ? <span className="sidebar-crew"><Users size={13} />{sharedPlan?.members.length ? sharedPlan.members.join(', ') : planningBook.travelers.join(', ')}</span> : null}</div>}{arranging && canArrange ? <ArrangeStops places={orderedPlaces} ordered={handOrdered} onOrder={saveOrder} onDateOrder={dateOrder} onDone={() => setArranging(false)} /> : <>{canArrange && <Button variant="journalIcon" size="sm" className="arrange-toggle" onClick={() => setArranging(true)}><ArrowUpDown />Arrange stops</Button>}<div className="places-sidebar-summary">{stats.countries} {stats.countries === 1 ? 'country' : 'countries'} · {stats.places} {stats.places === 1 ? 'place' : 'places'} worth remembering</div><div className="places-sidebar-list">{groupPlaces(visiblePlaces, 'country').map(group => <details key={group.name} open className="places-country-group"><summary>{group.name}<span>{group.places.length}</span></summary>{groupPlaces(group.places, 'region').map(state => <details key={state.name} open className="places-region-group"><summary>{state.name}<span>{state.places.length}</span></summary>{state.places.map(place => <Button variant="journeyItem" key={place.id} onClick={() => focusPlace(place, true)} aria-label={`Open ${place.place}`} className={active?.id === place.id ? 'selected' : ''}>{place.photo ? <img className="journey-thumb" src={place.photo} alt="" /> : <span className="place-thumb-empty"><CategoryIcon category={place.category} /></span>}<span className="journey-item-text">{place.place}<small>{place.category}</small>{place.verdict && <small className="place-verdict">{verdictLabels[place.verdict]}</small>}</span><ChevronRight /></Button>)}</details>)}</details>)}{!visiblePlaces.length && <p className="empty-region">No {category ? `${category} places` : 'places'}{region || country ? ` in ${region || country}` : ''} yet.</p>}</div></>}<div className="places-sidebar-footer">{sharedPlaces !== null ? <>{sharedPlaces.length > 0 && <Button variant="journal" size="sm" className="sidebar-save-plan" onClick={saveSharedPlan}><BookmarkPlus />Save all to my plans</Button>}<Button variant="ghost" size="sm" onClick={() => setOnboarding(true)}><Sparkles />Or start my own book</Button></> : <><Heart size={13} /> {planningBook ? 'Ideas for your trip.' : 'A collection of your kind of places.'}</>}{creator && sharedPlaces === null && activeBook && <Button variant="ghost" size="sm" className="sidebar-avatar" onClick={() => openCrew(activeBook)}><Users />Edit travelers</Button>}</div></aside>}
     {draft && <LogPlaceCard key={focus?.token} draft={draft} planning={!!planningBook} defaultDate={planningBook ? planningBook.tripStart ?? '' : ''} lastDate={planningBook ? '' : activeBook?.places.at(-1)?.date ?? ''} travelers={sharedPlaces === null ? activeBook?.travelers ?? [] : []} bookCategories={bookCategories} onCancel={() => setDraft(null)} onSave={savePlace} />}
     {editing && <LogPlaceCard key={`edit-${editing.id}`} draft={{ name: editing.place, location: editing.location, country: editing.country, coordinates: editing.coordinates, category: editing.category, zoom: 16, ...(editing.region ? { region: editing.region } : {}) }} existing={editing} planning={!!planningBook} travelers={activeBook?.travelers ?? []} bookCategories={bookCategories} onCancel={() => { setEditing(null); setDrawerOpen(true); }} onSave={saveEdit} onDelete={deleteEditing} />}
@@ -368,7 +418,9 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
     {planStatus === 'removed' && <div className="storage-error" role="alert">This shared plan was deleted by its owner, or you were removed. Your copy stays on this device.</div>}
     <ShareSheet open={shareOpen} onOpenChange={setShareOpen} places={shareSource} title={shareTitle} subtitle={shareSubtitle} makeLink={makeShareLink} onShared={message => setSavedNotice(message)} />
     {savedNotice && <div className="saved-place-notice" role="status"><Check size={16} />{savedNotice}</div>}
-    {creator && sharedPlaces === null && activeBook && loaded && !allPlaces.length && !draft && !dropMode && !editing && !emptyHidden && <div className="empty-book-prompt" role="status">
+    {mustDoDestination && !showMustDos && !draft && !editing && !dropMode && !listOpen && <Button variant="journal" className="log-here-button must-do-button" aria-expanded={false} aria-controls="must-do-panel" onClick={() => setMustDoOpen(true)}><Sparkles />Must-dos in {mustDoDestination.name}</Button>}
+    {showMustDos && mustDoDestination && <div id="must-do-panel" className="must-do-panel"><Button variant="ghost" size="icon" className="empty-book-close" aria-label="Hide must-dos" onClick={() => setMustDoOpen(false)}><X /></Button><MustDoStrip destination={mustDoDestination} added={item => !!inPlan(item)} onToggle={toggleMustDo} compact />{!allPlaces.length && <span className="must-do-or">Or search a place above, or drop a pin on the map.</span>}</div>}
+    {creator && sharedPlaces === null && activeBook && loaded && !allPlaces.length && !draft && !dropMode && !editing && !emptyHidden && !showMustDos && <div className="empty-book-prompt" role="status">
       <Button variant="ghost" size="icon" className="empty-book-close" aria-label="Hide this tip" onClick={() => setEmptyHidden(true)}><X /></Button>
       <b>{planningBook ? 'Where do you want to go first?' : 'Add your first memory'}</b>
       <span>Search a town or state above, or drop a pin anywhere on the map.</span>
@@ -378,19 +430,19 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
     {(storageError || actionError) && <div className="storage-error" role="alert">{storageError || actionError}{actionError && <Button variant="ghost" size="icon" aria-label="Dismiss message" onClick={() => setActionError('')}><X /></Button>}</div>}
     {copyUrl && <div className="share-link-fallback"><label htmlFor="share-link">{region ? `${region} recommendations link` : 'Map link'}</label><input id="share-link" aria-label="Recommendation link" readOnly value={copyUrl} onFocus={e => e.target.select()} /><Button variant="ghost" size="icon" aria-label="Close share link" onClick={() => setCopyUrl('')}><X /></Button></div>}
     <div className="globe-layers" aria-label="Globe layers">
-      <Button variant="journalIcon" size="sm" aria-pressed={daylight} title="Shade where it is night right now" onClick={() => setDaylight(v => !v)}><SunMedium />Day &amp; night</Button>
-      <Button variant="journalIcon" size="sm" aria-pressed={showWeather} title="Live weather at your places" onClick={() => setWeatherOn(!showWeather)}><CloudSun />Weather</Button>
-      <Button variant="journalIcon" size="sm" aria-pressed={seasonMonth !== null} title="Show seasons around the world" onClick={() => setSeasonMonth(v => v === null ? defaultMonth : null)}><Leaf />Seasons</Button>
-      {seasonMonth !== null && <div className="season-panel"><label className="sr-only" htmlFor="season-month">Month</label><select id="season-month" value={seasonMonth} onChange={event => setSeasonMonth(Number(event.target.value))}>{Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, i, 15)))}{planningBook?.tripStart && Number(planningBook.tripStart.slice(5, 7)) === i + 1 ? ' · your trip' : i === new Date().getMonth() ? ' · now' : ''}</option>)}</select><ul className="season-legend">{seasons.map(name => <li key={name}><i className={`season-swatch season-${name.split(' ')[0]!.toLowerCase()}`} />{name}</li>)}</ul><small>Approximate, by latitude. Monsoon timing follows South Asia.</small></div>}
-      <div className={`style-pill ${pillOpen ? 'is-open' : ''}`} role="radiogroup" aria-label="Globe style">{globeLooks.map(look => <button key={look} type="button" role="radio" aria-checked={globeLook === look} aria-label={lookLabels[look]} title={lookLabels[look]} className={`style-pill-option style-pill-${look}`} onClick={() => {
-        // Phones show only the current style; tapping it opens the others.
-        if (globeLook === look && !pillOpen && window.matchMedia('(max-width: 767px)').matches) { setPillOpen(true); return; }
-        pickLook(look); setPillOpen(false);
-      }}><span aria-hidden="true">{lookEmoji[look]}</span><span className="style-pill-text">{lookLabels[look]}</span></button>)}</div>
+      <Button variant="journalIcon" size="sm" className="layers-button" aria-expanded={layersOpen} aria-controls="layers-panel" onClick={() => setLayersOpen(v => !v)}><Layers />Layers{(daylight || seasonMonth !== null || weatherOn === true) && <i className="layers-dot" aria-label="Layers on" />}</Button>
+      {layersOpen && <div id="layers-panel" className="layers-panel" role="dialog" aria-label="Map layers">
+        <p className="layers-heading">Globe style</p>
+        <div className="look-panel is-inline" role="radiogroup" aria-label="Globe style">{globeLooks.map(look => <button key={look} type="button" role="radio" aria-checked={globeLook === look} className={`look-option look-option-${look}`} onClick={() => pickLook(look)}><i aria-hidden="true" /><span>{lookLabels[look]}</span></button>)}</div>
+        <p className="layers-heading">Show on the globe</p>
+        <label className="layer-toggle"><SunMedium /><span>Day &amp; night<small>Shade where the sun has set</small></span><input type="checkbox" role="switch" checked={daylight} onChange={() => setDaylight(v => !v)} /></label>
+        <label className="layer-toggle"><CloudSun /><span>Weather<small>Live, at your places</small></span><input type="checkbox" role="switch" checked={showWeather} onChange={() => setWeatherOn(!showWeather)} /></label>
+        <label className="layer-toggle"><Leaf /><span>Seasons<small>Approximate, by latitude</small></span><input type="checkbox" role="switch" checked={seasonMonth !== null} onChange={() => setSeasonMonth(v => v === null ? defaultMonth : null)} /></label>
+        {seasonMonth !== null && <div className="season-panel is-inline"><label className="sr-only" htmlFor="season-month">Month</label><select id="season-month" value={seasonMonth} onChange={event => setSeasonMonth(Number(event.target.value))}>{Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, i, 15)))}{planningBook?.tripStart && Number(planningBook.tripStart.slice(5, 7)) === i + 1 ? ' · your trip' : i === new Date().getMonth() ? ' · now' : ''}</option>)}</select><ul className="season-legend">{seasons.map(name => <li key={name}><i className={`season-swatch season-${name.split(' ')[0]!.toLowerCase()}`} />{name}</li>)}</ul></div>}
+        <div className="map-legend is-inline"><span><i className="legend-dot" />Places & memories</span><span><i className="legend-dot unvisited" />A world to explore</span></div>
+      </div>}
     </div>
-    <div className="map-controls" aria-label="Map controls"><Button variant="journalIcon" size="icon" title="Return to world view" aria-label="Return to world view" onClick={worldView}><RotateCcw /></Button><div className="zoom-group"><Button variant="journalIcon" size="icon" title="Zoom in" aria-label="Zoom in" onClick={() => map?.zoomIn()}><Plus /></Button><Button variant="journalIcon" size="icon" title="Zoom out" aria-label="Zoom out" onClick={() => map?.zoomOut()}><Minus /></Button></div></div>
-    <div className="map-legend"><span><i className="legend-dot" />Places & memories</span><span><i className="legend-dot unvisited" />A world to explore</span></div>
-    {region && !draft && !drawerOpen && <div className="globe-category-filter" aria-label="Filter places by category"><Button variant="journalIcon" aria-pressed={!category} onClick={() => { setCategory(''); setActive(null); }}>All</Button>{filterCategories.map(value => <Button key={value} variant="journalIcon" title={value} aria-label={`Filter ${value}`} aria-pressed={category === value} onClick={() => { setCategory(value); setActive(null); }}><CategoryIcon category={value} /><span>{value}</span></Button>)}</div>}
+    <div className="map-controls" aria-label="Map controls"><div className="zoom-group"><Button variant="journalIcon" size="icon" title="Zoom in" aria-label="Zoom in" onClick={() => map?.zoomIn()}><Plus /></Button><Button variant="journalIcon" size="icon" title="Zoom out" aria-label="Zoom out" onClick={() => map?.zoomOut()}><Minus /></Button></div></div>
     <Dialog open={crewOpen} onOpenChange={setCrewOpen}><DialogContent className="try-first-dialog"><DialogTitle className="onboarding-title">Travelers</DialogTitle><DialogDescription>Who's in this book, and their faces on the globe.</DialogDescription>
       <form className="journey-creation-form" onSubmit={event => { event.preventDefault(); if (!activeBook) return; const names = parseTravelers(crewNames); const slots = names.length ? names : ['']; try { library.update(books => setBookCrew(books, bookId, names, slots.map((_, i) => crewDraft[i] ?? null))); setCrewOpen(false); setSavedNotice('Travelers updated'); } catch (e) { setCrewError(e instanceof Error ? e.message : 'Couldn’t save travelers.'); } }}>
         <label className="log-label" htmlFor="crew-names"><Users size={12} />Travelers <span>separate names with commas</span></label>

@@ -5,6 +5,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { destinationFromPlace, type Destination } from '@/data/destinations';
 import { parseTravelers, type BookDetails, type BookKind } from '@/data/books';
 import { PlaceSearch } from './PlaceSearch';
+import { MustDoStrip } from './MustDoStrip';
+import { mustDoToPlace, type MustDo } from '@/data/must-dos';
+import type { Memory } from '@/data/journey';
 import { TravelerGroup } from './Traveler';
 import { FaceCropper, type FaceCircle } from './FaceCropper';
 import { loadImage } from '@/lib/avatar';
@@ -13,7 +16,7 @@ export { CrewEditor };
 
 export function TryFirst({ open, onOpenChange, onComplete, defaultKind = 'visited', defaults = {} }: {
   open: boolean; onOpenChange: (open: boolean) => void; defaultKind?: BookKind; defaults?: BookDetails;
-  onComplete: (name: string, destination: Destination | null, details: BookDetails) => string | null;
+  onComplete: (name: string, destination: Destination | null, details: BookDetails, stops?: Memory[]) => string | null;
 }) {
   const [kind, setKind] = useState<BookKind>(defaultKind);
   const [name, setName] = useState('');
@@ -22,13 +25,15 @@ export function TryFirst({ open, onOpenChange, onComplete, defaultKind = 'visite
   const [tripEnd, setTripEnd] = useState('');
   const [destination, setDestination] = useState<Destination | null>(null);
   const [looks, setLooks] = useState<(Look | null)[] | null>(null);
+  // Must-dos ticked while planning; they become the plan's first stops.
+  const [mustDos, setMustDos] = useState<MustDo[]>([]);
   const [error, setError] = useState('');
   const travelerText = travelers || (defaults.travelers ?? []).join(', ');
   const names = parseTravelers(travelerText);
   const slots = names.length ? names : [''];
   // Returning users keep the look they already made unless they change it.
   const currentLooks = slots.map((_, i) => (looks ?? defaults.looks ?? [])[i] ?? null);
-  function reset() { setName(''); setTravelers(''); setTripStart(''); setTripEnd(''); setDestination(null); setLooks(null); setError(''); setKind(defaultKind); }
+  function reset() { setName(''); setTravelers(''); setTripStart(''); setTripEnd(''); setDestination(null); setLooks(null); setMustDos([]); setError(''); setKind(defaultKind); }
   function close() { onOpenChange(false); reset(); }
   // Each time the dialog opens, start on the kind the caller asked for (Plan a Trip vs New Journey Book).
   useEffect(() => { if (open) setKind(defaultKind); }, [open, defaultKind]);
@@ -47,7 +52,8 @@ export function TryFirst({ open, onOpenChange, onComplete, defaultKind = 'visite
         if (!name.trim()) return;
         if (planning && tripStart && tripEnd && tripEnd < tripStart) { setError('The trip can’t end before it starts.'); return; }
         const details: BookDetails = { kind, travelers: names, ...(currentLooks.some(Boolean) ? { looks: currentLooks } : {}), ...(planning && tripStart ? { tripStart } : {}), ...(planning && tripEnd ? { tripEnd } : {}) };
-        const failure = onComplete(name.trim(), destination, details);
+        const stops = planning && destination ? mustDos.map(item => mustDoToPlace(item)) : [];
+        const failure = onComplete(name.trim(), destination, details, stops);
         if (failure) setError(failure); else close();
       }}>
         <label className="log-label" htmlFor="journey-name">{planning ? 'Trip Name' : 'Journey Book Name'}</label>
@@ -57,11 +63,12 @@ export function TryFirst({ open, onOpenChange, onComplete, defaultKind = 'visite
         {planning && <div className="trip-dates"><div><label className="log-label" htmlFor="trip-start">From</label><input id="trip-start" type="date" value={tripStart} onChange={event => setTripStart(event.target.value)} /></div><div><label className="log-label" htmlFor="trip-end">To</label><input id="trip-end" type="date" min={tripStart || undefined} value={tripEnd} onChange={event => setTripEnd(event.target.value)} /></div></div>}
         {<details className="crew-later"><summary><Sparkles size={13} />Style your traveler <span>optional, you can do it after your first pin</span></summary><CrewEditor names={slots} looks={currentLooks} onChange={setLooks} onError={setError} /></details>}
         <div className="destination-field"><span className="log-label">{planning ? 'Where to' : 'Starting Destination'} <span>optional</span></span>
-          {destination ? <div className="selected-destination"><MapPin /><span><b>{destination.name}</b><small>{destination.country}</small></span><Button type="button" variant="ghost" size="icon" aria-label="Clear destination" onClick={() => setDestination(null)}><X /></Button></div> : <PlaceSearch destinationsOnly onSelect={place => setDestination(destinationFromPlace(place))} />}
+          {destination ? <div className="selected-destination"><MapPin /><span><b>{destination.name}</b><small>{destination.country}</small></span><Button type="button" variant="ghost" size="icon" aria-label="Clear destination" onClick={() => { setDestination(null); setMustDos([]); }}><X /></Button></div> : <PlaceSearch destinationsOnly onSelect={place => setDestination(destinationFromPlace(place))} />}
         </div>
+        {planning && destination && <MustDoStrip destination={destination} added={item => mustDos.some(m => m.id === item.id)} onToggle={item => setMustDos(list => list.some(m => m.id === item.id) ? list.filter(m => m.id !== item.id) : [...list, item])} />}
         {!destination && <Button type="button" variant="ghost" className="skip-destination" aria-pressed={!destination} onClick={() => setDestination(null)}><Earth />Start with the World Map</Button>}
         {error && <p className="log-error" role="alert">{error}</p>}
-        <Button variant="journal" type="submit" disabled={!name.trim()}>{planning ? 'Start Planning' : 'Create Journey Book'} <ArrowRight /></Button>
+        <Button variant="journal" type="submit" disabled={!name.trim()}>{planning ? (mustDos.length && destination ? `Start Planning with ${mustDos.length} ${mustDos.length === 1 ? 'stop' : 'stops'}` : 'Start Planning') : 'Create Journey Book'} <ArrowRight /></Button>
       </form>
       <p className="try-first-footnote">No account needed. Your books stay on this device.</p>
     </DialogContent>
