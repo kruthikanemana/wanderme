@@ -891,6 +891,41 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .globe-journal.memory-open .map-controls { top: 290px; }
 }
 
+/* Tell a Trip (voice to journey book) */
+.voice-dialog { width: calc(100% - 32px); max-width: 560px; max-height: calc(100dvh - 32px); overflow-y: auto; border-radius: 8px; padding: 28px; gap: 14px; }
+.voice-title { font-family: var(--font-display); font-size: 26px; font-weight: 400; line-height: 1.15; }
+.voice-hint { font-size: 13px; line-height: 1.6; color: var(--muted-foreground); }
+.voice-hint em { color: var(--foreground); }
+.voice-capture { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.voice-mic { min-height: 48px; padding: 0 22px; font-size: 14px; }
+.voice-mic.live { animation: voice-pulse 1.4s ease-in-out infinite; }
+@keyframes voice-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--destructive) 45%, transparent); } 50% { box-shadow: 0 0 0 10px transparent; } }
+.voice-live { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted-foreground); }
+.voice-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--destructive); animation: voice-pulse 1.4s infinite; }
+.voice-text, .voice-select, .voice-dialog .voice-draft input, .voice-dialog .voice-draft textarea, .voice-dialog .voice-draft select { width: 100%; border: 1px solid var(--border); border-radius: 5px; padding: 10px 12px; background: var(--surface, var(--background)); color: var(--foreground); font-size: 16px; font-family: inherit; }
+.voice-text { min-height: 120px; resize: vertical; line-height: 1.5; }
+.voice-footnote { font-size: 11px; line-height: 1.6; color: var(--muted-foreground); }
+.voice-notice { font-size: 12px; line-height: 1.5; padding: 10px 12px; border-radius: 6px; background: var(--journal-tint, var(--muted)); color: var(--foreground); }
+.voice-adding { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.voice-drafts { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.voice-draft { border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: grid; gap: 10px; background: var(--card); }
+.voice-draft.skipped { opacity: 0.55; }
+.voice-draft-head { display: flex; align-items: center; gap: 8px; }
+.voice-include input { width: 20px !important; height: 20px; padding: 0 !important; accent-color: var(--primary); }
+.voice-dialog .voice-draft .voice-place { font-family: var(--font-display); font-size: 19px; border-color: transparent; padding: 4px 6px; }
+.voice-dialog .voice-draft .voice-place:focus { border-color: var(--border); }
+.voice-where { font-size: 11px; color: var(--muted-foreground); margin: -6px 0 0 36px; }
+.voice-row { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 8px; }
+.voice-draft label { display: grid; }
+.voice-draft textarea { resize: vertical; line-height: 1.5; }
+@media (max-width: 560px) {
+  .voice-dialog { padding: 20px 16px; }
+  .voice-row { grid-template-columns: 1fr 1fr; }
+  .voice-row > label:first-child { grid-column: 1 / -1; }
+  .voice-mic { width: 100%; }
+}
+.voice-crew-label { margin-top: 12px; }
+.voice-twin { color: var(--primary); }
 /* ── UI polish pass (Dec 2026). Motion follows Emil Kowalski's guidance: strong ease-out for entrances,
    ease-in-out for on-screen movement, UI under 300ms, never scale from 0, one entrance per container. ── */
 :root {

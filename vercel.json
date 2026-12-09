@@ -3,5 +3,5 @@
   "installCommand": "bun install",
   "buildCommand": "bun run build",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/((?!assets/|countries\\.geojson|gazetteer\\.json|favicon\\.ico|robots\\.txt).*)", "destination": "/index.html" }]
+  "rewrites": [{ "source": "/((?!api/|assets/|countries\\.geojson|gazetteer\\.json|favicon\\.ico|robots\\.txt).*)", "destination": "/index.html" }]
 }
