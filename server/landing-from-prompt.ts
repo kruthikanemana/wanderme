@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { landingStyleSchema } from '../src/data/landing-style';
+import { landingStyleSchema } from '../src/data/landing-style.js';
 
 // Turns a "customize my landing page" prompt into landing settings.
 // Same pattern as server/journey-from-voice.ts: runs on the server only (Vercel function in
