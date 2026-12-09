@@ -26,6 +26,9 @@ const formatMonth = (date: string) => new Intl.DateTimeFormat('en', { month: 'sh
 import { countryFocus, groupPlaces, visibleGlobePlaces } from '@/data/globe';
 import { TryFirst } from '@/components/journey/TryFirst';
 import { destinationSearch, type Destination } from '@/data/destinations';
+import { mustDoToPlace, type MustDo } from '@/data/must-dos';
+import { normalize } from '@/data/gazetteer';
+import { MustDoStrip } from './MustDoStrip';
 import { useBooks } from '@/hooks/use-books';
 import { addBookPlace, inTravelOrder, reorderBookPlaces, setBookDateOrder, removeBookPlace, updateBookPlace, bookLooks, placeCrew, makeBook, parseTravelers, setBookCrew, type BookDetails } from '@/data/books';
 import { CrewEditor } from '@/components/journey/TryFirst';
@@ -92,6 +95,8 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
   const [daylight, setDaylight] = useState(false);
   const planningBook = activeBook?.kind === 'planning' ? activeBook : null;
   const [inviteOpen, setInviteOpen] = useState(false);
+  // Must-dos for a plan with a destination: open by itself while the plan is still empty.
+  const [mustDoOpen, setMustDoOpen] = useState<boolean | null>(null);
   const planStatus = useSharedPlan(activeBook, loaded && !storageError, library.update);
   const sharedPlan = activeBook?.shared;
   // Changes to a shared plan go to everyone; the local copy updates at once and the next sync confirms it.
@@ -305,6 +310,24 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
     setSavedNotice(`${editing.place} deleted`); setEditing(null); setActive(null); setDrawerOpen(false);
     return null;
   }
+  const mustDoDestination = creator && sharedPlaces === null && planningBook?.startingDestination ? planningBook.startingDestination : null;
+  const showMustDos = !!mustDoDestination && loaded && !draft && !editing && !dropMode && (mustDoOpen ?? !allPlaces.length);
+  const inPlan = (item: MustDo) => (activeBook?.places ?? []).find(place => normalize(place.place) === normalize(item.name) && Math.abs(place.coordinates[0] - item.coordinates[0]) < 0.05 && Math.abs(place.coordinates[1] - item.coordinates[1]) < 0.05);
+  function toggleMustDo(item: MustDo) {
+    if (!loaded || storageError) return;
+    const existing = inPlan(item);
+    try {
+      if (existing) {
+        library.update(books => removeBookPlace(books, bookId, existing.id));
+        if (sharedPlan) syncShared(removeSharedPlace(existing.id));
+        setSavedNotice(`${item.name} removed from the plan`); return;
+      }
+      const place = mustDoToPlace(item);
+      library.update(books => addBookPlace(books, bookId, place));
+      if (sharedPlan) syncShared(addSharedPlace(sharedPlan.planId, place, sharedPlan.me));
+      setSavedNotice(`${item.name} added to the plan`);
+    } catch (error) { setActionError(error instanceof Error ? error.message : 'Couldn’t change the plan.'); }
+  }
   function savePlace(place: Memory): string | null {
     if (!loaded) return 'Your saved places are still loading. Please try again.';
     if (storageError) return 'Your existing saved places couldn’t be read. Saving is paused to protect them.';
@@ -349,9 +372,9 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
     if (action === 'search') document.querySelector<HTMLInputElement>('[aria-label="Search places"]')?.focus();
     void navigate({ search: previous => ({ ...previous, action: '' }), replace: true });
   }, [creator, map, action]);
-  function completeOnboarding(name: string, destination: Destination | null, details: BookDetails): string | null {
+  function completeOnboarding(name: string, destination: Destination | null, details: BookDetails, stops: Memory[] = []): string | null {
     try {
-      const created = makeBook(name, [], destination, details); library.update(books => [...books, created]);
+      const created = makeBook(name, stops, destination, details); library.update(books => [...books, created]);
       void navigate({ to: '/journey/$bookId', params: { bookId: created.id }, search: { ...destinationSearch(destination), mode: 'creator', book: '', action: '' }, hash: '' });
       return null;
     } catch (error) { return error instanceof Error ? error.message : 'Couldn’t create your book.'; }
@@ -384,7 +407,9 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
     {planStatus === 'removed' && <div className="storage-error" role="alert">This shared plan was deleted by its owner, or you were removed. Your copy stays on this device.</div>}
     <ShareSheet open={shareOpen} onOpenChange={setShareOpen} places={shareSource} title={shareTitle} subtitle={shareSubtitle} makeLink={makeShareLink} onShared={message => setSavedNotice(message)} />
     {savedNotice && <div className="saved-place-notice" role="status"><Check size={16} />{savedNotice}</div>}
-    {creator && sharedPlaces === null && activeBook && loaded && !allPlaces.length && !draft && !dropMode && !editing && !emptyHidden && <div className="empty-book-prompt" role="status">
+    {mustDoDestination && !showMustDos && !draft && !editing && !dropMode && !listOpen && <Button variant="journal" className="log-here-button must-do-button" aria-expanded={false} aria-controls="must-do-panel" onClick={() => setMustDoOpen(true)}><Sparkles />Must-dos in {mustDoDestination.name}</Button>}
+    {showMustDos && mustDoDestination && <div id="must-do-panel" className="must-do-panel"><Button variant="ghost" size="icon" className="empty-book-close" aria-label="Hide must-dos" onClick={() => setMustDoOpen(false)}><X /></Button><MustDoStrip destination={mustDoDestination} added={item => !!inPlan(item)} onToggle={toggleMustDo} compact />{!allPlaces.length && <span className="must-do-or">Or search a place above, or drop a pin on the map.</span>}</div>}
+    {creator && sharedPlaces === null && activeBook && loaded && !allPlaces.length && !draft && !dropMode && !editing && !emptyHidden && !showMustDos && <div className="empty-book-prompt" role="status">
       <Button variant="ghost" size="icon" className="empty-book-close" aria-label="Hide this tip" onClick={() => setEmptyHidden(true)}><X /></Button>
       <b>{planningBook ? 'Where do you want to go first?' : 'Add your first memory'}</b>
       <span>Search a town or state above, or drop a pin anywhere on the map.</span>
