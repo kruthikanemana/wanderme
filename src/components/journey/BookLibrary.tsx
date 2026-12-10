@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { ArrowRight, BookOpen, CalendarDays, Download, Pencil, Plus, Stamp, Trash2, Upload, Users } from 'lucide-react';
+import { ArrowRight, BookOpen, CalendarDays, Download, Mic, Pencil, Plus, Stamp, Trash2, Upload, Users } from 'lucide-react';
 import { countdown, daysUntil, tripDates } from '@/data/personal';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { backupFile, bookLooks, librarySize, mergeBackup, renameBook, STORAGE_SOFT_LIMIT, type BookKind, type JourneyBook } from '@/data/books';
 import { TravelerGroup } from './Traveler';
 
-export function BookLibrary({ books, loaded, error, update, onCreate }: {
+export function BookLibrary({ books, loaded, error, update, onCreate, onTell }: {
   books: JourneyBook[]; loaded: boolean; error: string;
-  update: (change: (books: JourneyBook[]) => JourneyBook[]) => JourneyBook[]; onCreate: (kind: BookKind) => void;
+  update: (change: (books: JourneyBook[]) => JourneyBook[]) => JourneyBook[]; onCreate: (kind: BookKind) => void; onTell?: () => void;
 }) {
   const [editing, setEditing] = useState<JourneyBook | null>(null);
   const [deleting, setDeleting] = useState<JourneyBook | null>(null);
@@ -21,7 +21,7 @@ export function BookLibrary({ books, loaded, error, update, onCreate }: {
     catch (cause) { setActionError(cause instanceof Error ? cause.message : 'Couldn’t save your change. Please try again.'); }
   }
   return <section className="book-library" aria-labelledby="books-heading">
-    <div className="book-library-heading"><div><span className="overview-eyebrow">YOUR COLLECTION</span><h2 id="books-heading">My Journey Books<span className="text-primary">.</span></h2></div><div className="book-library-actions"><Button variant="journalIcon" onClick={() => onCreate('visited')} disabled={!loaded || !!error}><Plus />New book</Button></div></div>
+    <div className="book-library-heading"><div><span className="overview-eyebrow">YOUR COLLECTION</span><h2 id="books-heading">My Journey Books<span className="text-primary">.</span></h2></div><div className="book-library-actions">{onTell && <Button variant="journalIcon" onClick={onTell} disabled={!loaded || !!error}><Mic />Tell a Trip</Button>}<Button variant="journalIcon" onClick={() => onCreate('visited')} disabled={!loaded || !!error}><Plus />New book</Button></div></div>
     {error && <p className="log-error" role="alert">{error}</p>}
     {!loaded && <p role="status">Opening your library…</p>}
     {loaded && books.length > 0 && librarySize(books) > STORAGE_SOFT_LIMIT * 0.7 && <p className="storage-warning" role="status">Your books are filling this browser’s storage ({Math.round(librarySize(books) / STORAGE_SOFT_LIMIT * 100)}%). Download a backup so nothing gets lost.</p>}
