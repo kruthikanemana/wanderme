@@ -205,8 +205,8 @@ export function mergeMustDos(picks: MustDo[], more: MustDo[], limit = 8): MustDo
 // A tag becomes the stop's category: built-in where one fits, otherwise its own (e.g. "Surfing").
 const tagCategory: Record<MustDoTag, Category> = {
   Beach: 'Beach', Surfing: 'Surfing', Diving: 'Diving', Nature: 'Nature', Trek: 'Nature', Adventure: 'Adventure',
-  // Famous sights are not hidden gems (T-077): they get their own "Culture" or "Nightlife" category.
-  Food: 'Food', Markets: 'Food', Culture: 'Culture', Temples: 'Culture', Nightlife: 'Nightlife',
+  // Famous sights are not hidden gems (T-077): they get their own "Culture", "Markets" or "Nightlife" category.
+  Food: 'Food', Markets: 'Markets', Culture: 'Culture', Temples: 'Culture', Nightlife: 'Nightlife',
 };
 export function categoryForTag(tag: MustDoTag): Category {
   return tagCategory[tag];
