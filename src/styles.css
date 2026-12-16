@@ -1708,3 +1708,9 @@ body:has(.wander-app) { overscroll-behavior: none; }
   .must-do-card { flex-basis: 74%; }
   .must-do-or { display: none; }
 }
+/* Daytime latest-trip scene while the app is in dark mode: the sky is light, so the copy and stat
+   cards switch to dark text on light glass instead of the night theme's light text. */
+.theme-night .has-latest-scene:not(:has(.is-night)):not(.latest-underwater) :is(h1, h2, .welcome-eyebrow, .personal-countries) { color: #22303f; }
+.theme-night .has-latest-scene:not(:has(.is-night)):not(.latest-underwater) .personal-stats dd { color: #22303f; }
+.theme-night .has-latest-scene:not(:has(.is-night)):not(.latest-underwater) .personal-stats > div { background: rgb(255 255 255 / 0.62); border-color: rgb(255 255 255 / 0.75); color: #22303f; backdrop-filter: blur(10px); }
+.theme-night .has-latest-scene:not(:has(.is-night)):not(.latest-underwater) .personal-stats :is(small, dt) { color: #4a5868; }
