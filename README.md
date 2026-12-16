@@ -6,6 +6,17 @@
 
 ![WanderMe landing page with a globe drawing a sample trip](docs/screenshots/landing.png)
 
+## The problem
+
+Travel memories end up split across a camera roll, a Google Maps starred list and a WhatsApp group. None of them answer the two questions travelers actually ask:
+
+1. *Where have I been, and what was it like?* Photos have no story; saved pins have no memory.
+2. *A friend is going to Goa. What should they do?* Recommendations get retyped from memory every time someone asks.
+
+WanderMe puts both on one map that belongs to you. A pin carries a photo, a title and a story. A journey book is a trip, in the order you actually did it, with the friends who were actually there. A share link turns it into a recommendation list a friend can open without an account.
+
+**North star metric:** places logged per week. A diary only works if people keep adding to it, so product calls are judged by whether they make logging the next place easier.
+
 ## What it does
 
 | | |
@@ -33,6 +44,14 @@ Also:
 - **Your traveler** is a drawn character you style to look like you (skin, hair, glasses); a photo is only sampled on the device for colours and never stored.
 - **Customise the landing page by prompt**, such as "sunset colours, handwritten font", mapped onto a fixed set of themes so it can never break the page.
 - **Plan with friends** through Supabase anonymous sign-in. The code is in place and switched off until a Supabase project is connected.
+
+## What I cut, and why
+
+- **No accounts.** A sign up form before any value loses visitors, so the first screen asks only for a first name and everything stays in the browser. The cost: no sync across devices, so books have backup and restore.
+- **No Google Places on the globe.** Google's terms only allow its place data on a Google map, and the globe is the product. The trade off is thinner search for small cafes, and the search box says where results come from.
+- **No paid APIs.** Every map, search and content source is free and keyless. AI features have their server code written and switched off until they earn the cost.
+- **Planning with friends in real time** is built on Supabase but off until the backend is set up. Without it the app falls back to share links.
+- **India drawn from the Indian point of view.** The first users are Indian travelers, and a map that draws Kashmir differently reads as a mistake to them.
 
 ## How it's built
 
