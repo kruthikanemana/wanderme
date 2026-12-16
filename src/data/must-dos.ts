@@ -1,5 +1,5 @@
 import { categoryForOsm } from './places';
-import { isBuiltInCategory, type Category, type Memory } from './journey';
+import { type Category, type Memory } from './journey';
 import type { Destination } from './destinations';
 import { normalize } from './gazetteer';
 
@@ -205,12 +205,11 @@ export function mergeMustDos(picks: MustDo[], more: MustDo[], limit = 8): MustDo
 // A tag becomes the stop's category: built-in where one fits, otherwise its own (e.g. "Surfing").
 const tagCategory: Record<MustDoTag, Category> = {
   Beach: 'Beach', Surfing: 'Surfing', Diving: 'Diving', Nature: 'Nature', Trek: 'Nature', Adventure: 'Adventure',
-  Food: 'Food', Markets: 'Food', Culture: 'Hidden Gem', Temples: 'Hidden Gem', Nightlife: 'Hidden Gem',
+  // Famous sights are not hidden gems (T-077): they get their own "Culture", "Markets" or "Nightlife" category.
+  Food: 'Food', Markets: 'Markets', Culture: 'Culture', Temples: 'Culture', Nightlife: 'Nightlife',
 };
-export function categoryForTag(tag: MustDoTag, name = ''): Category {
-  const category = tagCategory[tag];
-  // Wikivoyage listings only say "see" or "do"; let the name decide when it is clearer (a beach, a park).
-  return isBuiltInCategory(category) && category === 'Hidden Gem' && name ? categoryForOsm('', name) : category;
+export function categoryForTag(tag: MustDoTag): Category {
+  return tagCategory[tag];
 }
 
 // One tap: a must-do becomes a stop in the plan, with its line as the "why go" note.
@@ -218,6 +217,6 @@ export function mustDoToPlace(item: MustDo, date = ''): Memory {
   return {
     id: crypto.randomUUID(), place: item.name, country: item.country, region: item.region,
     location: [item.region, item.country].filter(Boolean).join(', '), coordinates: item.coordinates,
-    category: item.source === 'wikivoyage' ? categoryForOsm('', item.name) : categoryForTag(item.tag, item.name), date, title: '', story: item.why, photo: '', tag: 'Must-do',
+    category: item.source === 'wikivoyage' ? categoryForOsm('', item.name) : categoryForTag(item.tag), date, title: '', story: item.why, photo: '', tag: 'Must-do',
   };
 }

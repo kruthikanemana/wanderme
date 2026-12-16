@@ -7,6 +7,7 @@ import { saveLook, savedLook, vectorLook, type GlobeLook } from '@/lib/globe-loo
 import { VoiceJournal } from '@/components/journey/VoiceJournal';
 import { Button } from '@/components/ui/button';
 import { TravelerGroup } from '@/components/journey/Traveler';
+import { LatestTripScene, latestPlace, latestScene } from '@/components/journey/LatestTripScene';
 import { Traveler } from '@/components/journey/Traveler';
 import { TryFirst } from '@/components/journey/TryFirst';
 import { destinationSearch, type Destination } from '@/data/destinations';
@@ -55,6 +56,12 @@ function Welcome() {
     const top = visited.length ? featuredPlace(visited, personalSummary(library.books, new Date(), '')?.topRegion ?? '') : null;
     return { place: top, kind: sceneFor(top), own: !!top };
   }, [library.books]);
+  // Returning visitors see the page dressed as their most recent trip (scene + live weather there).
+  const latest = useMemo(() => {
+    const visited = library.books.filter(book => book.kind !== 'planning').flatMap(book => book.places);
+    const place = latestPlace(visited);
+    return { visited, scene: place ? latestScene(place, visited) : null };
+  }, [library.books]);
   // The landing globe draws the visitor's own trips in travel order; with none yet, the sample route.
   const globe = useMemo<{ stops: GlobeStop[]; own: boolean }>(() => {
     const visited = library.books.filter(book => book.kind !== 'planning').flatMap(book => inTravelOrder(book.places, book.ordered));
@@ -65,6 +72,8 @@ function Welcome() {
   // First visit: ask for a name before anything else.
   const askName = profileLoaded && library.loaded && !profile && !library.books.length;
   const landing = useLandingStyle(); const pageStyle = landing.style;
+  // The latest-trip scene is the default background; a background picked in the landing customizer wins.
+  const heroScene = pageStyle.hero === 'journal' ? latest.scene : null;
   const featured = library.books.find(book => book.id === pageStyle.featuredBookId) ?? null;
   const showcase = featured ?? me?.latest ?? null;
   if (region) return <Navigate to="/journey" search={{ region, country: '', mode: 'creator', book: '', action: '' }} hash={hash} replace />;
@@ -105,9 +114,8 @@ function Welcome() {
         <div className="name-or"><span>or</span></div>
         <Button variant="journalIcon" type="button" className="name-skip" onClick={() => openBook('sample')}><BookOpen />Look around the sample journey first<ArrowRight /></Button>
       </form>
-    </section> : me ? <section className="welcome-hero personal-hero">
-      {flight}
-      <div className="landing-hero-fx" aria-hidden="true" />
+    </section> : me ? <section className={`welcome-hero personal-hero ${heroScene ? `has-latest-scene latest-${heroScene}` : ''}`}>
+      {heroScene ? <LatestTripScene places={latest.visited} looks={me.looks} /> : <>{flight}<div className="landing-hero-fx" aria-hidden="true" /></>}
       <div className="personal-hero-copy">
         <p className="welcome-eyebrow"><span /> {[pageStyle.headline && me.name ? `Hi, ${me.name}` : featured ? '' : library.books.length ? 'Welcome back' : 'Welcome', featured ? `Featuring ${featured.name}` : ''].filter(Boolean).join(' · ').toUpperCase()}</p>
         <h1>{pageStyle.headline ? pageStyle.headline : me.name ? <>Hi, {me.name}<span className="text-primary">.</span></> : <>Your little world<span className="text-primary">.</span></>}</h1>
@@ -125,9 +133,9 @@ function Welcome() {
       </div>
       <div className="hero-stage">
       <LandingGlobe theme={dark ? 'dark' : 'light'} stops={globe.stops} focusStops={globe.own} label={globe.own ? 'A globe drawing your trips in the order you went' : 'A globe turning to where you are, with a sample trip drawing across it'} />
-      {scene.own && scene.place && <TripScene place={scene.place} kind={scene.kind} eyebrow={(scene.place.region || scene.place.location || scene.place.country).toUpperCase()} caption={scene.place.photo ? `${scene.place.place}, from your book` : `${scene.place.place} · ${scene.place.region || scene.place.location}`} />}
+      {!heroScene && scene.own && scene.place && <TripScene place={scene.place} kind={scene.kind} eyebrow={(scene.place.region || scene.place.location || scene.place.country).toUpperCase()} caption={scene.place.photo ? `${scene.place.place}, from your book` : `${scene.place.place} · ${scene.place.region || scene.place.location}`} />}
       <aside className="personal-card" aria-label="Your traveler">
-        <span className="personal-avatar"><TravelerGroup looks={me.looks} /></span>
+        {!heroScene && <span className="personal-avatar"><TravelerGroup looks={me.looks} /></span>}
         {me.travelers.length > 1 && <p className="personal-crew"><Users size={13} />{me.travelers.join(', ')}</p>}
         {me.nextTrip ? <button type="button" className="next-trip" onClick={() => openSaved(me.nextTrip!.id)}>
           <small>NEXT TRIP · {countdown(me.daysToNextTrip).toUpperCase()}</small>

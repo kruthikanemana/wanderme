@@ -67,3 +67,11 @@ describe('Wikivoyage listings', () => {
     expect(merged.some(m => m.name === 'Wat Chalong')).toBe(true);
   });
 });
+
+describe('must-do categories (T-077)', () => {
+  it('files famous sights as Culture, not Hidden Gem', () => {
+    const basilica = curatedMustDos({ name: 'Goa', country: 'India' }).find(item => item.name.startsWith('Basilica of Bom Jesus'));
+    expect(basilica).toBeTruthy();
+    expect(mustDoToPlace(basilica!, '2026-03-01').category).toBe('Culture');
+  });
+});
