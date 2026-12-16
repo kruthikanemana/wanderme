@@ -220,8 +220,10 @@ export function LandingGlobe({ stops, label, focusStops = false, className = '',
         for (const { q, text } of labels) {
           if (labelled.length >= 5 || !labelled.every(l => Math.abs(l.x - q.x) > 90 || Math.abs(l.y - q.y) > 22)) continue;
           labelled.push(q); const w = ctx!.measureText(text).width;
-          ctx!.fillStyle = 'rgba(255, 253, 248, 0.92)'; ctx!.beginPath(); ctx!.roundRect(q.x + 10, q.y - 9, w + 12, 18, 9); ctx!.fill();
-          ctx!.fillStyle = '#24302a'; ctx!.fillText(text, q.x + 16, q.y + 4);
+          // Flip the label to the left of the pin when it would run off the canvas edge.
+          const left = q.x + 10 + w + 12 > W - 4 ? q.x - 10 - w - 12 : q.x + 10;
+          ctx!.fillStyle = 'rgba(255, 253, 248, 0.92)'; ctx!.beginPath(); ctx!.roundRect(left, q.y - 9, w + 12, 18, 9); ctx!.fill();
+          ctx!.fillStyle = '#24302a'; ctx!.fillText(text, left + 6, q.y + 4);
         }
       }
     }

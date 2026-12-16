@@ -23,6 +23,9 @@ import type { Category, Memory } from '@/data/journey';
 import { LandingCustomizer } from '@/components/journey/LandingCustomizer';
 import { useLandingStyle } from '@/hooks/use-landing-style';
 import '@/landing-themes.css';
+
+// Prototype features (Tell a Trip, landing Customize) need an LLM to be good, so they stay hidden unless VITE_EXPERIMENTS=1.
+const experiments = import.meta.env['VITE_EXPERIMENTS'] === '1';
 export const Route = createFileRoute('/')({
   validateSearch: (search: Record<string, unknown>) => ({ region: typeof search['region'] === 'string' ? search['region'] : '' }),
   head: () => ({ meta: [
@@ -82,7 +85,7 @@ function Welcome() {
     <g className="flight-plane"><path d="M14 0 L-8 -9 L-4 0 L-8 9 Z M-2 -1 L-10 -14 L-6 -14 L4 -1 Z M-2 1 L-10 14 L-6 14 L4 1 Z" /><animateMotion dur={still ? '0.01s' : '18s'} begin="0s" fill="freeze" repeatCount={still ? '1' : 'indefinite'} keyPoints={still ? '0;0.62' : '0;1'} keyTimes="0;1" calcMode="linear" rotate="auto"><mpath href="#flight-line" /></animateMotion></g></svg>;
   return <main className={`welcome-page ${dark ? 'theme-night' : 'theme-day'}`} data-landing-theme={pageStyle.theme} data-landing-font={pageStyle.font} data-landing-hero={pageStyle.hero}>
     <GlobeSky look={dark ? 'night' : 'map'} />
-    <header className="welcome-nav"><div className="brand"><MapPin /><span className="brand-word">WanderMe<span className="text-primary">.</span></span></div><span className="welcome-nav-note">{me?.name ? `${me.name}’s little world` : 'Your travel journal on a globe'}</span><Button variant="ghost" size="icon" className="theme-toggle" aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} title={dark ? 'Light theme' : 'Dark theme'} onClick={toggleTheme}>{dark ? <Sun /> : <Moon />}</Button>{!askName && <LandingCustomizer style={pageStyle} books={library.books} onApply={landing.save} onReset={landing.reset} />}{!askName && <Button variant="ghost" onClick={() => openBook('sample')}>See the sample <ArrowRight /></Button>}</header>
+    <header className="welcome-nav"><div className="brand"><MapPin /><span className="brand-word">WanderMe<span className="text-primary">.</span></span></div><span className="welcome-nav-note">{me?.name ? `${me.name}’s little world` : 'Your travel journal on a globe'}</span><Button variant="ghost" size="icon" className="theme-toggle" aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} title={dark ? 'Light theme' : 'Dark theme'} onClick={toggleTheme}>{dark ? <Sun /> : <Moon />}</Button>{!askName && experiments && <LandingCustomizer style={pageStyle} books={library.books} onApply={landing.save} onReset={landing.reset} />}{!askName && <Button variant="ghost" onClick={() => openBook('sample')}>See the sample <ArrowRight /></Button>}</header>
     {askName ? <section className="welcome-hero name-hero">
       {flight}
       <TripScene place={null} kind="beach" eyebrow={`${sampleScene.location.toUpperCase()} · ${sampleScene.place.toUpperCase()}`} caption="Been to Goa? Your own beach shows up here." />
@@ -99,7 +102,8 @@ function Welcome() {
         <label className="name-label" htmlFor="your-name">What should we call you?</label>
         <div className="name-input-row"><input id="your-name" maxLength={40} placeholder="Your first name" value={nameDraft} onChange={event => setNameDraft(event.target.value)} /><Button variant="journal" type="submit" disabled={!nameDraft.trim()}>Continue<ArrowRight /></Button></div>
         {nameError && <p className="log-error" role="alert">{nameError}</p>}
-        <button type="button" className="name-skip" onClick={() => openBook('sample')}>Just looking? Open the sample journey</button>
+        <div className="name-or"><span>or</span></div>
+        <Button variant="journalIcon" type="button" className="name-skip" onClick={() => openBook('sample')}><BookOpen />Look around the sample journey first<ArrowRight /></Button>
       </form>
     </section> : me ? <section className="welcome-hero personal-hero">
       {flight}
@@ -139,12 +143,12 @@ function Welcome() {
       <div className="welcome-hero-copy"><p className="welcome-eyebrow"><span /> FOR THE PLACES THAT STAY WITH YOU</p><h1>WanderMe<span className="text-primary">.</span></h1><h2>{pageStyle.headline || <>Your travels,<br />mapped like a <em>story.</em></>}</h2><p className="welcome-subtitle">{pageStyle.tagline || <>Favorite cafes. Barefoot beaches. Beautiful wrong turns.<br className="desktop-break" /> Collect your little discoveries, and share them with friends.</>}</p><div className="welcome-actions"><Button variant="journal" onClick={() => openBook('sample')}><BookOpen />Open Journey Book<ArrowRight /></Button><Button variant="journalIcon" onClick={() => setOnboarding('visited')}><Plus />Start your own</Button></div><p className="welcome-small"><Heart /> A little curiosity is all you need.</p></div>
       <div className="welcome-book-signature"><Traveler /><span>One little traveler.<br /><em>A whole world of stories.</em></span></div>
     </section>}
-    {!askName && <BookLibrary books={library.books} loaded={library.loaded} error={library.error} update={library.update} onCreate={kind => setOnboarding(kind)} onTell={() => setTelling(true)} />}
+    {!askName && <BookLibrary books={library.books} loaded={library.loaded} error={library.error} update={library.update} onCreate={kind => setOnboarding(kind)} {...(experiments ? { onTell: () => setTelling(true) } : {})} />}
     {recent.length ? <section className="welcome-postcards"><div className="welcome-postcards-heading"><span className="overview-eyebrow">LATEST PAGES IN YOUR BOOKS</span><p>Some places are too good to forget.</p></div><div className="welcome-postcard-list">{recent.map(({ place, book }) => <Button variant="journeyItem" className="welcome-postcard" key={`${book.id}-${place.id}`} onClick={() => { void navigate({ to: '/journey/$bookId', params: { bookId: book.id }, search: { mode: 'creator', region: place.region || place.location, country: place.country, book: '', action: '' } }); }}>{place.photo ? <img src={place.photo} alt={place.place} /> : <span className="postcard-blank"><Earth /></span>}<span><small>{book.name}</small><b>{place.place}</b></span><ArrowRight /></Button>)}</div></section>
     : <section className="welcome-postcards"><div className="welcome-postcards-heading"><span className="overview-eyebrow">PAGES FROM THE SAMPLE JOURNEY</span><p>Some places are too good to forget.</p></div><div className="welcome-postcard-list">{memories.map((place, i) => <Button variant="journeyItem" className="welcome-postcard" key={place.id} onClick={() => { void navigate({ to: '/journey', search: { mode: 'sample', region: place.location, country: place.country, book: '', action: '' } }); }}><img src={place.photo} alt={place.place} /><span><small>0{i + 1} / {place.country}</small><b>{place.location}</b></span><ArrowRight /></Button>)}</div></section>}
     <footer className="welcome-footer"><span>Made for wandering. Kept for remembering.</span><span>WanderMe · Your little world</span></footer>
-    <VoiceJournal open={telling} onOpenChange={setTelling} books={library.books} update={library.update} travelerName={profile?.name ?? ''}
-      onSaved={bookId => openSaved(bookId)} />
+    {experiments && <VoiceJournal open={telling} onOpenChange={setTelling} books={library.books} update={library.update} travelerName={profile?.name ?? ''}
+      onSaved={bookId => openSaved(bookId)} />}
     <TryFirst open={onboarding !== null} defaultKind={onboarding ?? 'visited'} defaults={{ ...(me?.looks[0] ? { looks: me.looks.slice(0, 1) } : {}), ...(me?.name ? { travelers: [me.name] } : {}) }} onOpenChange={open => { if (!open) setOnboarding(null); }} onComplete={createBook} />
   </main>;
 }
