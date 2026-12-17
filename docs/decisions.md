@@ -6,6 +6,8 @@ Calls kru has made, newest first, so agents don't reopen them. Reconstructed on 
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-17 | Repo goes public for kru's resume (kru: "make it public"). History scanned for secrets first, clean. | A private repo link on a resume shows recruiters a 404. |
+| 2026-12-17 | Tell a Trip and landing Customize hidden in the live build behind `VITE_EXPERIMENTS=1` (Claude's recommendation; kru asked for a resume-ready project and didn't object). | Without an LLM both run on keyword matching and can misfire in front of a first time visitor. |
 | 2026-12-09 | Merge the parked voice (PR 1) and landing prompt (PR 2) prototypes now, with their AI calls still commented out. Replaces "voice parked to next sprint" (2026-12-04). | kru chose "Merge both". Both work without a key: on-device readers fall back. |
 | 2026-12-09 | Tell a Trip sits in the My Journey Books header only; the landing hero keeps one main button. Landing prompt colour themes apply in the light theme only. | Keeps the single-CTA hero. Light colour themes on the night page made text unreadable. |
 | 2026-12-09 | Globe style picker lives only in the Layers menu (Satellite, Painted, Warm Journal, Night) with a Weather switch. Satellite is the default first view. | PR 26 moved map extras into Layers; PR 22 set Satellite as default. Default is open to change if kru prefers Warm Journal. |
