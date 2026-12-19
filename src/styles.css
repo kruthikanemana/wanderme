@@ -1714,3 +1714,10 @@ body:has(.wander-app) { overscroll-behavior: none; }
 .theme-night .has-latest-scene:not(:has(.is-night)):not(.latest-underwater) .personal-stats dd { color: #22303f; }
 .theme-night .has-latest-scene:not(:has(.is-night)):not(.latest-underwater) .personal-stats > div { background: rgb(255 255 255 / 0.62); border-color: rgb(255 255 255 / 0.75); color: #22303f; backdrop-filter: blur(10px); }
 .theme-night .has-latest-scene:not(:has(.is-night)):not(.latest-underwater) .personal-stats :is(small, dt) { color: #4a5868; }
+
+/* ---- Living Earth (wind) globe, after earth.nullschool.net (2026-12-19) ---- */
+.look-option-wind i { background: repeating-linear-gradient(160deg, transparent 0 3px, rgb(170 255 150 / 0.55) 3px 4px), radial-gradient(circle at 50% 50%, #2a3fb8, #16237a 75%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7); }
+.globe-sky-wind { background: radial-gradient(ellipse at 50% 45%, #070a1c 0%, #02030a 60%, #000 100%); }
+.globe-sky-wind .sky-stars { opacity: 0.35; }
+.globe-sky-wind .sky-nebula, .globe-sky-wind .sky-shooting { display: none; }
+.wind-flow { position: absolute; top: 0; left: 0; pointer-events: none; transition: opacity 300ms linear; }

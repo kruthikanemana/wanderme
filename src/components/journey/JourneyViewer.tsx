@@ -37,7 +37,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { seasons } from '@/data/sky';
 import type { Look } from '@/data/looks';
 import { countdown, daysUntil, tripDates } from '@/data/personal';
-const lookLabels: Record<GlobeLook, string> = { satellite: 'Satellite 3D', painted: 'Painted', map: 'Warm Journal', night: 'Night' };
+const lookLabels: Record<GlobeLook, string> = { wind: 'Living Earth', satellite: 'Satellite 3D', painted: 'Painted', map: 'Warm Journal', night: 'Night' };
 // A message to show once the next book opens (navigating to another book remounts this view).
 let carriedNotice = { bookId: '', message: '', until: 0 };
 const localToday = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; };

@@ -18,7 +18,9 @@ import type { Look } from '@/data/looks';
 import { CategoryIcon } from './CategoryIcon';
 import { vectorLook, type GlobeLook } from '@/lib/globe-look';
 import { paintedStyle, PAINTED_SKY } from './painted-style';
+import { startWindFlow } from './wind-flow';
 type ImageryLook = 'night' | 'satellite';
+type DarkLook = ImageryLook | 'wind';
 interface Props {
   places: Memory[]; active: Memory | null; focus: MapFocus | null; draft: PlaceDraft | null;
   country: string; region: string; dropMode: boolean; looks?: (Look | null)[];
@@ -91,6 +93,30 @@ function imageryStyle(look: ImageryLook): StyleSpecification {
     ],
   };
 }
+// Wind: a deep blue Earth drawn only from our own outlines, with thin white coastlines and a
+// latitude/longitude grid, like earth.nullschool.net. The moving streaks are a canvas on top
+// (wind-flow.ts). Fully local, so it can't fail on a blocked tile server.
+const WIND_OCEAN = '#1b2a8f';
+function graticule(step = 15) {
+  const lines: [number, number][][] = [];
+  for (let lng = -180; lng < 180; lng += step) lines.push(Array.from({ length: 33 }, (_, i) => [lng, -80 + i * 5] as [number, number]));
+  for (let lat = -75; lat <= 75; lat += step) lines.push(Array.from({ length: 73 }, (_, i) => [-180 + i * 5, lat] as [number, number]));
+  return { type: 'FeatureCollection' as const, features: lines.map(coordinates => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates } })) };
+}
+const windFade = (value: number) => ['interpolate', ['linear'], ['zoom'], 5, value, 7, 0];
+function windLayers(blended: boolean): StyleSpecification['layers'] {
+  const fade = (value: number) => blended ? windFade(value) : value;
+  return [
+    { id: 'wind-ocean', type: 'background', paint: { 'background-color': WIND_OCEAN, 'background-opacity': fade(1) } },
+    { id: 'wind-land', type: 'fill', source: 'land', paint: { 'fill-color': '#16237a', 'fill-opacity': fade(0.55) } },
+    { id: 'wind-grid', type: 'line', source: 'graticule', paint: { 'line-color': '#ffffff', 'line-width': 0.5, 'line-opacity': fade(0.22) } },
+    { id: 'land-border', type: 'line', source: 'land', paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.9, 5, 1.4], 'line-opacity': fade(0.9) } },
+  ] as StyleSpecification['layers'];
+}
+const windSources = () => ({ land: { type: 'geojson' as const, data: new URL(WORLD_URL, window.location.href).href }, graticule: { type: 'geojson' as const, data: graticule() } });
+function windStyle(): StyleSpecification { return { version: 8, sources: windSources(), layers: windLayers(false) }; }
+/** The world-view style for a dark look on its own (offline, or before the street map arrives). */
+const soloStyle = (look: DarkLook) => look === 'wind' ? windStyle() : imageryStyle(look);
 // The street map, made calmer: one English label instead of two scripts stacked, softer water,
 // and a warm paper land colour, so it sits with the pastel atlas tint instead of fighting it.
 const englishName = ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']];
@@ -120,12 +146,18 @@ function hybridLabel(layer: StyleSpecification['layers'][number]) {
   return { ...next, paint: { ...next.paint, 'text-color': '#ffffff', 'text-halo-color': 'rgba(4, 12, 28, 0.85)', 'text-halo-width': 1.6, 'icon-opacity': 0.85 } } as unknown as typeof layer;
 }
 let streetStyle: Promise<StyleSpecification | null> | null = null;
-async function blendedStyle(look: ImageryLook): Promise<StyleSpecification | null> {
+async function blendedStyle(look: DarkLook): Promise<StyleSpecification | null> {
   if (OFFLINE_BASEMAP) return null;
   streetStyle ??= fetch(TILE_STYLE_URL).then(response => response.ok ? response.json() as Promise<StyleSpecification> : null).catch(() => { streetStyle = null; return null; });
   const loaded = await streetStyle;
   if (!loaded) return null;
   const base = calmStyle(loaded, false);
+  // Wind over the street map: the blue Earth fades away as you zoom in, and street labels stay on top.
+  if (look === 'wind') {
+    const cut = base.layers.findIndex(layer => layer.type === 'symbol');
+    const under = cut < 0 ? base.layers : base.layers.slice(0, cut); const over = cut < 0 ? [] : base.layers.slice(cut);
+    return { ...base, sources: { ...base.sources, ...windSources() }, layers: [...under, ...windLayers(true), ...over.map(hybridLabel)] as StyleSpecification['layers'] };
+  }
   const source = imagery[look];
   const firstLabel = base.layers.findIndex(layer => layer.type === 'symbol');
   const below = firstLabel < 0 ? base.layers : base.layers.slice(0, firstLabel); const labels = firstLabel < 0 ? [] : base.layers.slice(firstLabel);
@@ -138,15 +170,16 @@ async function blendedStyle(look: ImageryLook): Promise<StyleSpecification | nul
 }
 function firstStyle(look: GlobeLook): StyleSpecification | string {
   if (vectorLook(look)) return OFFLINE_BASEMAP ? offlineStyle(false, look === 'painted') : TILE_STYLE_URL;
-  return imageryStyle(look);
+  return soloStyle(look as DarkLook);
 }
 const lookSky: Record<GlobeLook, Record<string, string | number> | null> = {
   painted: PAINTED_SKY,
+  wind: { 'sky-color': '#000000', 'horizon-color': '#2f4fd0', 'fog-color': '#1b2a8f', 'sky-horizon-blend': 0.3, 'horizon-fog-blend': 0.3, 'fog-ground-blend': 0.9, 'atmosphere-blend': 0.55 },
   map: { 'sky-color': '#fff4d6', 'horizon-color': '#ffd98a', 'fog-color': '#ffe9b8', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 1, 'fog-ground-blend': 1, 'atmosphere-blend': 0.45 },
   night: { 'sky-color': '#03050c', 'horizon-color': '#1b2a5c', 'fog-color': '#0b1430', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.4, 'fog-ground-blend': 0.6, 'atmosphere-blend': 0.9 },
   satellite: { 'sky-color': '#0b0a2a', 'horizon-color': '#7cc8ff', 'fog-color': '#3a6fb8', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.55, 'fog-ground-blend': 0.8, 'atmosphere-blend': 1 },
 };
-const dark = (look: GlobeLook | undefined) => look === 'night' || look === 'satellite';
+const dark = (look: GlobeLook | undefined) => look === 'night' || look === 'satellite' || look === 'wind';
 // Soft watercolour palette: each country gets one by name so neighbours rarely match and the
 // globe reads as a colourful atlas at world zoom, fading out once you zoom in to streets.
 const TINTS = ['#f6b8a4', '#f9d48b', '#b9dfa0', '#9fd6d2', '#a9c5f0', '#c8b3ec', '#f2b0cf', '#e7c9a0'];
@@ -214,7 +247,7 @@ export default function JourneyMap(props: Props) {
         return;
       }
       // Basemap style or tiles failed before the globe was ready: swap to the offline basemap once.
-      if (!fallback.current && (!instance.isStyleLoaded() || !instance.getStyle().layers.length) && !event.error.message.includes('WebGL')) { fallback.current = true; ready.current = false; const look = latest.current.look ?? 'map'; instance.setStyle(vectorLook(look) ? offlineStyle(false, look === 'painted') : imageryStyle(look as ImageryLook)); return; }
+      if (!fallback.current && (!instance.isStyleLoaded() || !instance.getStyle().layers.length) && !event.error.message.includes('WebGL')) { fallback.current = true; ready.current = false; const look = latest.current.look ?? 'map'; instance.setStyle(vectorLook(look) ? offlineStyle(false, look === 'painted') : soloStyle(look as DarkLook)); return; }
       if (event.error.message.includes('WebGL')) setError('The globe needs WebGL. Please try a browser with hardware acceleration enabled.'); });
     const controller = new AbortController();
     fetch(WORLD_URL, { signal: controller.signal }).then(response => { if (!response.ok) throw new Error(); return response.json(); }).then((data: FeatureCollection) => { data.features.forEach(f => { f.properties = { ...f.properties, tint: tintIndex(String(f.properties?.['name'] ?? '')) }; }); setWorld(data); }).catch(() => { if (!controller.signal.aborted) setError('Country outlines couldn’t load. You can still search and log places.'); });
@@ -322,11 +355,16 @@ export default function JourneyMap(props: Props) {
     let live = true;
     if (shownLook.current !== null && shownLook.current !== look) {
       ready.current = false;
-      map.setStyle(vectorLook(look) ? (fallback.current ? offlineStyle(false, look === 'painted') : TILE_STYLE_URL) : imageryStyle(look as ImageryLook), { diff: false, transformStyle: vectorTransform(look) });
+      map.setStyle(vectorLook(look) ? (fallback.current ? offlineStyle(false, look === 'painted') : TILE_STYLE_URL) : soloStyle(look as DarkLook), { diff: false, transformStyle: vectorTransform(look) });
     }
     shownLook.current = look;
-    if (!vectorLook(look) && !fallback.current) void blendedStyle(look as ImageryLook).then(style => { if (live && style && shownLook.current === look) { ready.current = false; map.setStyle(style, { diff: false }); } });
+    if (!vectorLook(look) && !fallback.current) void blendedStyle(look as DarkLook).then(style => { if (live && style && shownLook.current === look) { ready.current = false; map.setStyle(style, { diff: false }); } });
     return () => { live = false; };
+  }, [map, props.look]);
+  // Wind look: flowing streaks over the globe (decorative, see wind-flow.ts).
+  useEffect(() => {
+    if (!map || props.look !== 'wind') return;
+    return startWindFlow(map);
   }, [map, props.look]);
   // Seasons: tint each country by its approximate season in the chosen month.
   useEffect(() => {
