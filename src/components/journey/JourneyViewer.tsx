@@ -434,6 +434,7 @@ export function JourneyViewer({ bookId = '' }: { bookId?: string }) {
       {layersOpen && <div id="layers-panel" className="layers-panel" role="dialog" aria-label="Map layers">
         <p className="layers-heading">Globe style</p>
         <div className="look-panel is-inline" role="radiogroup" aria-label="Globe style">{globeLooks.map(look => <button key={look} type="button" role="radio" aria-checked={globeLook === look} className={`look-option look-option-${look}`} onClick={() => pickLook(look)}><i aria-hidden="true" /><span>{lookLabels[look]}</span></button>)}</div>
+        {globeLook === 'wind' && <p className="look-note">The flowing streaks are decorative, not live wind. Turn on Weather for real conditions at your places.</p>}
         <p className="layers-heading">Show on the globe</p>
         <label className="layer-toggle"><SunMedium /><span>Day &amp; night<small>Shade where the sun has set</small></span><input type="checkbox" role="switch" checked={daylight} onChange={() => setDaylight(v => !v)} /></label>
         <label className="layer-toggle"><CloudSun /><span>Weather<small>Live, at your places</small></span><input type="checkbox" role="switch" checked={showWeather} onChange={() => setWeatherOn(!showWeather)} /></label>

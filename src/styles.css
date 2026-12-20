@@ -1721,3 +1721,4 @@ body:has(.wander-app) { overscroll-behavior: none; }
 .globe-sky-wind .sky-stars { opacity: 0.35; }
 .globe-sky-wind .sky-nebula, .globe-sky-wind .sky-shooting { display: none; }
 .wind-flow { position: absolute; top: 0; left: 0; pointer-events: none; transition: opacity 300ms linear; }
+.look-note { margin: 6px 2px 0; font-size: 11px; line-height: 1.35; color: var(--muted-foreground); }
