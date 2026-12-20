@@ -6,9 +6,10 @@ Calls kru has made, newest first, so agents don't reopen them. Reconstructed on 
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-20 | **Pending** kru's review of PR 33: Living Earth (blue globe, white coastlines, decorative wind streaks like earth.nullschool.net) becomes the default globe look. Replaces the 2026-12-09 "Satellite is the default". The streaks are decorative, not weather data, and Layers says so. | kru: "my earth should be like this" (nullschool screenshot, 2026-12-19). |
 | 2026-12-09 | Merge the parked voice (PR 1) and landing prompt (PR 2) prototypes now, with their AI calls still commented out. Replaces "voice parked to next sprint" (2026-12-04). | kru chose "Merge both". Both work without a key: on-device readers fall back. |
 | 2026-12-09 | Tell a Trip sits in the My Journey Books header only; the landing hero keeps one main button. Landing prompt colour themes apply in the light theme only. | Keeps the single-CTA hero. Light colour themes on the night page made text unreadable. |
-| 2026-12-09 | Globe style picker lives only in the Layers menu (Satellite, Painted, Warm Journal, Night) with a Weather switch. Satellite is the default first view. | PR 26 moved map extras into Layers; PR 22 set Satellite as default. Default is open to change if kru prefers Warm Journal. |
+| 2026-12-09 | Globe style picker lives only in the Layers menu (Satellite, Painted, Warm Journal, Night) with a Weather switch. Satellite is the default first view (**Replaced** by 2026-12-20 Living Earth, once PR 33 merges). | PR 26 moved map extras into Layers; PR 22 set Satellite as default. Default is open to change if kru prefers Warm Journal. |
 | 2026-12-08 | **Pending:** satellite imagery source. PR 22 defaults to Esri World Imagery with auto-fallback to EOX Sentinel-2. | Esri's keyless tiles have no clear licence for an app that earns money. Before any Pro or paid feature goes live: free ArcGIS key, or `VITE_SATELLITE=eox`. |
 | 2026-12-08 | No "50% off" promise in the waitlist or Pro test copy. Say "early access". | A discount is a real commitment to every signup, and there's no billing to honour it. |
 | 2026-12-08 | Labels and "Warm Journal" use OpenFreeMap, not CARTO. | CARTO raster tiles need an API key since 25 Sep 2026 and cap free commercial use. |
