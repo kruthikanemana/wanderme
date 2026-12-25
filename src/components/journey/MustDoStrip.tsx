@@ -36,6 +36,6 @@ export function MustDoStrip({ destination, added, onToggle, compact = false }: {
           <button type="button" className="must-do-add" aria-pressed={on} aria-label={on ? `Remove ${item.name} from the plan` : `Add ${item.name} to the plan`} onClick={() => onToggle(item)}>{on ? <><Check size={14} />Added</> : <><Plus size={14} />Add to plan</>}</button>
         </li>;
       })}</ul>}
-    {fromWiki && wiki && <p className="must-do-credit">Some picks from <a href={wiki.url} target="_blank" rel="noreferrer">Wikivoyage: {wiki.title}</a>, <a href={WIKIVOYAGE_LICENSE} target="_blank" rel="noreferrer">CC BY-SA 4.0</a></p>}
+    {fromWiki && wiki && <p className="must-do-credit">Some picks from <a href={wiki.url} target="_blank" rel="noreferrer">Wikivoyage: {wiki.title}</a>{wiki.districts ? ` and its ${wiki.districts} district pages` : ''}, <a href={WIKIVOYAGE_LICENSE} target="_blank" rel="noreferrer">CC BY-SA 4.0</a></p>}
   </section>;
 }
