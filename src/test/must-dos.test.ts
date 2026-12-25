@@ -102,9 +102,10 @@ See also [[Osaka]] and [[Nara/Park]].
     const dest = { name: 'Kyoto', country: 'Japan' };
     const early = `==See==
 * {{see | name=Toy museum | lat=35.03 | long=135.73 | wikidata=Q1 | content=Old toys.}}
-* {{see | name=Kinkaku-ji | lat=35.0394 | long=135.7292 | wikidata=Q201225 | content=The Golden Pavilion.}}`;
-    const items = mergeDistrictListings([early], dest, 'Kyoto', [], "Kyoto's best-known sight is [[Kinkaku-ji]], the Golden Pavilion.");
-    expect(items.map(i => i.name)).toEqual(['Kinkaku-ji', 'Toy museum']);
+* {{see | name=Kinkaku-ji (Golden Pavilion) | lat=35.0394 | long=135.7292 | wikidata=Q201225 | content=The Golden Pavilion.}}
+* {{see | name=金閣寺 | alt=Rokuon-ji | lat=35.04 | long=135.73 | wikidata=Q2 | content=Same idea, by its alt name.}}`;
+    const items = mergeDistrictListings([early], dest, 'Kyoto', [], "Kyoto's best-known sight is [[Kinkaku-ji]], the Golden Pavilion, also called [[Rokuon-ji]].");
+    expect(items.map(i => i.name)).toEqual(['Kinkaku-ji (Golden Pavilion)', '金閣寺', 'Toy museum']);
   });
   it('puts well-known district sights ahead of the main page leftovers', () => {
     const dest = { name: 'Kyoto', country: 'Japan' };

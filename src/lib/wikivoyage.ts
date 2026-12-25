@@ -64,7 +64,8 @@ function sections(wikitext: string): { kind: 'see' | 'do'; text: string }[] {
 }
 
 const listingKinds = new Set(['see', 'do', 'listing']);
-interface Scored { item: MustDo; score: number }
+// keys: the listing's names to look for on the city page (name without brackets, and its alt= name).
+interface Scored { item: MustDo; score: number; keys: string[] }
 
 // Listings with a description make better cards; ones with a Wikidata entry are usually the well-known sights.
 function scoredListings(wikitext: string, destination: Pick<Destination, 'name' | 'country'>, region: string): Scored[] {
@@ -85,7 +86,8 @@ function scoredListings(wikitext: string, destination: Pick<Destination, 'name' 
       const tag: MustDoTag = type === 'see' ? 'Culture' : 'Adventure';
       const item: MustDo = { id: `wv-${normalize(name).replace(/\s+/g, '-')}`, name: name.slice(0, 80), why: content ? shortLine(content) : (type === 'see' ? 'A sight listed on Wikivoyage.' : 'Something to do, listed on Wikivoyage.'),
         tag, coordinates: [lat, lng], region, country: destination.country, source: 'wikivoyage' };
-      items.push({ item, score: (/^Q\d+$/i.test(fields.get('wikidata') ?? '') ? 2 : 0) + (content ? 1 : 0) });
+      const keys = [name, name.replace(/\s*\([^)]*\)/g, ''), plainText(fields.get('alt') ?? '')].map(normalize).filter((key, i, all) => key.length > 3 && all.indexOf(key) === i);
+      items.push({ item, score: (/^Q\d+$/i.test(fields.get('wikidata') ?? '') ? 2 : 0) + (content ? 1 : 0), keys });
     }
   }
   return items;
@@ -116,8 +118,8 @@ export function districtTitles(wikitext: string, title: string, max = 12): strin
 // so it ranks above the many district listings that tie on "has a Wikidata id and a description".
 export function mergeDistrictListings(pages: string[], destination: Pick<Destination, 'name' | 'country'>, region: string, base: MustDo[] = [], mainText = ''): MustDo[] {
   const main = ` ${normalize(plainText(mainText))} `;
-  const named = (item: MustDo) => { const key = normalize(item.name); return key.length > 3 && main.includes(` ${key} `); };
-  const lists = pages.map(text => scoredListings(text, destination, region).map(entry => named(entry.item) ? { ...entry, score: entry.score + 4 } : entry));
+  const named = (entry: Scored) => entry.keys.some(key => main.includes(` ${key} `));
+  const lists = pages.map(text => scoredListings(text, destination, region).map(entry => named(entry) ? { ...entry, score: entry.score + 4 } : entry));
   const turns: Scored[] = []; const seen = new Set(base.map(item => item.id));
   for (let i = 0; lists.some(list => i < list.length); i++) for (const list of lists) {
     const entry = list[i]; if (entry && !seen.has(entry.item.id)) { seen.add(entry.item.id); turns.push(entry); }
