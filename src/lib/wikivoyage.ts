@@ -8,7 +8,8 @@ import type { MustDo, MustDoTag } from '@/data/must-dos';
 
 const API = 'https://en.wikivoyage.org/w/api.php';
 export const WIKIVOYAGE_LICENSE = 'https://creativecommons.org/licenses/by-sa/4.0/';
-export interface WikivoyageResult { title: string; url: string; items: MustDo[] }
+// districts: how many district sub-pages the listings also came from (huge cities like Kyoto, T-083).
+export interface WikivoyageResult { title: string; url: string; items: MustDo[]; districts?: number }
 
 // Split "a|b={{x|y}}|c" on top-level pipes only.
 function splitTop(text: string): string[] {
@@ -63,8 +64,11 @@ function sections(wikitext: string): { kind: 'see' | 'do'; text: string }[] {
 }
 
 const listingKinds = new Set(['see', 'do', 'listing']);
-export function parseListings(wikitext: string, destination: Pick<Destination, 'name' | 'country'>, region: string): MustDo[] {
-  const items: MustDo[] = [];
+interface Scored { item: MustDo; score: number }
+
+// Listings with a description make better cards; ones with a Wikidata entry are usually the well-known sights.
+function scoredListings(wikitext: string, destination: Pick<Destination, 'name' | 'country'>, region: string): Scored[] {
+  const items: Scored[] = [];
   for (const section of sections(wikitext)) {
     for (const body of templates(section.text)) {
       const [head = '', ...rest] = splitTop(body);
@@ -79,14 +83,54 @@ export function parseListings(wikitext: string, destination: Pick<Destination, '
       if (!name || !fields.get('lat') || !fields.get('long') || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
       const content = plainText(fields.get('content') ?? fields.get('description') ?? '');
       const tag: MustDoTag = type === 'see' ? 'Culture' : 'Adventure';
-      items.push({ id: `wv-${normalize(name).replace(/\s+/g, '-')}`, name: name.slice(0, 80), why: content ? shortLine(content) : (type === 'see' ? 'A sight listed on Wikivoyage.' : 'Something to do, listed on Wikivoyage.'),
-        tag, coordinates: [lat, lng], region, country: destination.country, source: 'wikivoyage' });
+      const item: MustDo = { id: `wv-${normalize(name).replace(/\s+/g, '-')}`, name: name.slice(0, 80), why: content ? shortLine(content) : (type === 'see' ? 'A sight listed on Wikivoyage.' : 'Something to do, listed on Wikivoyage.'),
+        tag, coordinates: [lat, lng], region, country: destination.country, source: 'wikivoyage' };
+      items.push({ item, score: (/^Q\d+$/i.test(fields.get('wikidata') ?? '') ? 2 : 0) + (content ? 1 : 0) });
     }
   }
-  // Listings with a description first: they make better cards.
-  const described = (item: MustDo) => item.why.endsWith('on Wikivoyage.') ? 0 : 1;
-  return items.sort((a, b) => described(b) - described(a));
+  return items;
 }
+
+const ranked = (items: Scored[]) => items.sort((a, b) => b.score - a.score).map(entry => entry.item);
+
+export function parseListings(wikitext: string, destination: Pick<Destination, 'name' | 'country'>, region: string): MustDo[] {
+  return ranked(scoredListings(wikitext, destination, region));
+}
+
+// "Huge city" articles (Kyoto, Tokyo, London...) keep their sights on district pages such as "Kyoto/Higashiyama".
+// They say so with {{seeDistricts}}; the district pages are the [[Kyoto/...]] links on the page.
+export function districtTitles(wikitext: string, title: string, max = 10): string[] {
+  if (!/\{\{\s*seeDistricts\b/i.test(wikitext)) return [];
+  const prefix = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ _]/g, '[ _]');
+  const re = new RegExp(`\\[\\[\\s*(${prefix}/[^|\\]#]+)`, 'gi');
+  const found: string[] = []; let match: RegExpExecArray | null;
+  while ((match = re.exec(wikitext)) && found.length < max) {
+    const name = match[1]!.trim().replace(/_/g, ' ');
+    if (!found.includes(name)) found.push(name);
+  }
+  return found;
+}
+
+// Listings from several district pages, taken in turn so the top picks are spread across the city, then ranked.
+export function mergeDistrictListings(pages: string[], destination: Pick<Destination, 'name' | 'country'>, region: string, base: MustDo[] = []): MustDo[] {
+  const lists = pages.map(text => scoredListings(text, destination, region));
+  const turns: Scored[] = []; const seen = new Set(base.map(item => item.id));
+  for (let i = 0; lists.some(list => i < list.length); i++) for (const list of lists) {
+    const entry = list[i]; if (entry && !seen.has(entry.item.id)) { seen.add(entry.item.id); turns.push(entry); }
+  }
+  return [...ranked(turns), ...base];
+}
+
+type Pages = { title: string; missing?: boolean; revisions?: { slots?: { main?: { content?: string } } }[] }[];
+async function fetchPages(titles: string[]): Promise<Pages | null> {
+  const url = new URL(API);
+  for (const [k, v] of Object.entries({ action: 'query', prop: 'revisions', rvprop: 'content', rvslots: 'main', titles: titles.join('|'), redirects: '1', format: 'json', formatversion: '2', origin: '*' })) url.searchParams.set(k, v);
+  const response = await fetch(url);
+  if (!response.ok) return null;
+  const data = await response.json() as { query?: { pages?: Pages } };
+  return (data.query?.pages ?? []).filter(page => !page.missing && page.revisions?.[0]?.slots?.main?.content);
+}
+const contentOf = (page: Pages[number]) => page.revisions![0]!.slots!.main!.content!;
 
 const cache = new Map<string, Promise<WikivoyageResult | null>>();
 
@@ -97,18 +141,25 @@ export function fetchWikivoyageMustDos(destination: Destination): Promise<Wikivo
   const hit = cache.get(key); if (hit) return hit;
   const region = destination.kind === 'region' ? destination.name : '';
   const titles = [destination.country && destination.country !== destination.name ? `${destination.name} (${destination.country})` : '', destination.name].filter(Boolean);
-  const url = new URL(API);
-  for (const [k, v] of Object.entries({ action: 'query', prop: 'revisions', rvprop: 'content', rvslots: 'main', titles: titles.join('|'), redirects: '1', format: 'json', formatversion: '2', origin: '*' })) url.searchParams.set(k, v);
-  const request = fetch(url).then(async response => {
-    if (!response.ok) return null;
-    const data = await response.json() as { query?: { pages?: { title: string; missing?: boolean; revisions?: { slots?: { main?: { content?: string } } }[] }[] } };
-    const pages = (data.query?.pages ?? []).filter(page => !page.missing && page.revisions?.[0]?.slots?.main?.content);
+  const request = fetchPages(titles).then(async found => {
+    if (!found) return null;
     // Keep the order we asked in: the "(Country)" page wins over a same-name page elsewhere.
-    pages.sort((a, b) => titles.indexOf(a.title) - titles.indexOf(b.title));
+    const pages = [...found].sort((a, b) => titles.indexOf(a.title) - titles.indexOf(b.title));
     for (const page of pages) {
-      const text = page.revisions![0]!.slots!.main!.content!;
+      const text = contentOf(page);
       if (/\{\{\s*(disamb|disambiguation)\b/i.test(text)) continue;
-      return { title: page.title, url: `https://en.wikivoyage.org/wiki/${encodeURIComponent(page.title.replace(/ /g, '_'))}`, items: parseListings(text, destination, region) };
+      const result: WikivoyageResult = { title: page.title, url: `https://en.wikivoyage.org/wiki/${encodeURIComponent(page.title.replace(/ /g, '_'))}`, items: parseListings(text, destination, region) };
+      const districts = districtTitles(text, page.title);
+      if (districts.length) {
+        // A failed district fetch still leaves the main page's listings.
+        const more = await fetchPages(districts).catch(() => null);
+        if (more?.length) {
+          more.sort((a, b) => districts.indexOf(a.title) - districts.indexOf(b.title));
+          result.items = mergeDistrictListings(more.map(contentOf), destination, region, result.items);
+          result.districts = more.length;
+        }
+      }
+      return result;
     }
     return null;
   }).catch(error => { cache.delete(key); throw error; });

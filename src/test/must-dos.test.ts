@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { curatedMustDos, mergeMustDos, mustDoToPlace, type MustDo } from '@/data/must-dos';
-import { parseListings, plainText, shortLine } from '@/lib/wikivoyage';
+import { districtTitles, mergeDistrictListings, parseListings, plainText, shortLine } from '@/lib/wikivoyage';
 import { placeSchema } from '@/data/places';
 import { makeBook } from '@/data/books';
 
@@ -73,5 +73,35 @@ describe('must-do categories (T-077)', () => {
     const basilica = curatedMustDos({ name: 'Goa', country: 'India' }).find(item => item.name.startsWith('Basilica of Bom Jesus'));
     expect(basilica).toBeTruthy();
     expect(mustDoToPlace(basilica!, '2026-03-01').category).toBe('Culture');
+  });
+});
+
+describe('Wikivoyage huge-city pages (T-083)', () => {
+  const kyoto = `==Districts==
+{{Regionlist
+| region1name=[[Kyoto/Higashiyama|Higashiyama]]
+| region2name=[[Kyoto/North|North]]
+| region3name=[[Kyoto/Higashiyama|again]]
+}}
+See also [[Osaka]] and [[Nara/Park]].
+==See==
+{{seeDistricts}}
+* {{listing | type=see | name=Funaoka Onsen | lat=35.04 | long=135.74 | content=A public bath.}}`;
+  const higashiyama = `==See==
+* {{see | name=Kiyomizu-dera | lat=34.9949 | long=135.785 | wikidata=Q497519 | content=A wooden temple on stilts.}}
+* {{see | name=Small shrine | lat=34.99 | long=135.78 | content=Quiet.}}`;
+  const north = `==See==
+* {{see | name=Kinkaku-ji | lat=35.0394 | long=135.7292 | wikidata=Q201225 | content=The Golden Pavilion.}}
+* {{do | name=Funaoka Onsen | lat=35.04 | long=135.74 | content=Same bath, listed again.}}`;
+
+  it('finds the district pages only on a seeDistricts page', () => {
+    expect(districtTitles(kyoto, 'Kyoto')).toEqual(['Kyoto/Higashiyama', 'Kyoto/North']);
+    expect(districtTitles(higashiyama, 'Kyoto')).toEqual([]);
+  });
+  it('puts well-known district sights ahead of the main page leftovers', () => {
+    const dest = { name: 'Kyoto', country: 'Japan' };
+    const base = parseListings(kyoto, dest, 'Kyoto');
+    const items = mergeDistrictListings([higashiyama, north], dest, 'Kyoto', base);
+    expect(items.map(i => i.name)).toEqual(['Kiyomizu-dera', 'Kinkaku-ji', 'Small shrine', 'Funaoka Onsen']);
   });
 });
