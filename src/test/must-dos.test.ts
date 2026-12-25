@@ -98,6 +98,14 @@ See also [[Osaka]] and [[Nara/Park]].
     expect(districtTitles(kyoto, 'Kyoto')).toEqual(['Kyoto/Higashiyama', 'Kyoto/North']);
     expect(districtTitles(higashiyama, 'Kyoto')).toEqual([]);
   });
+  it('ranks district sights the city page names above other ties', () => {
+    const dest = { name: 'Kyoto', country: 'Japan' };
+    const early = `==See==
+* {{see | name=Toy museum | lat=35.03 | long=135.73 | wikidata=Q1 | content=Old toys.}}
+* {{see | name=Kinkaku-ji | lat=35.0394 | long=135.7292 | wikidata=Q201225 | content=The Golden Pavilion.}}`;
+    const items = mergeDistrictListings([early], dest, 'Kyoto', [], "Kyoto's best-known sight is [[Kinkaku-ji]], the Golden Pavilion.");
+    expect(items.map(i => i.name)).toEqual(['Kinkaku-ji', 'Toy museum']);
+  });
   it('puts well-known district sights ahead of the main page leftovers', () => {
     const dest = { name: 'Kyoto', country: 'Japan' };
     const base = parseListings(kyoto, dest, 'Kyoto');

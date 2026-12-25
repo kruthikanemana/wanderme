@@ -99,7 +99,7 @@ export function parseListings(wikitext: string, destination: Pick<Destination, '
 
 // "Huge city" articles (Kyoto, Tokyo, London...) keep their sights on district pages such as "Kyoto/Higashiyama".
 // They say so with {{seeDistricts}}; the district pages are the [[Kyoto/...]] links on the page.
-export function districtTitles(wikitext: string, title: string, max = 10): string[] {
+export function districtTitles(wikitext: string, title: string, max = 12): string[] {
   if (!/\{\{\s*seeDistricts\b/i.test(wikitext)) return [];
   const prefix = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ _]/g, '[ _]');
   const re = new RegExp(`\\[\\[\\s*(${prefix}/[^|\\]#]+)`, 'gi');
@@ -112,8 +112,12 @@ export function districtTitles(wikitext: string, title: string, max = 10): strin
 }
 
 // Listings from several district pages, taken in turn so the top picks are spread across the city, then ranked.
-export function mergeDistrictListings(pages: string[], destination: Pick<Destination, 'name' | 'country'>, region: string, base: MustDo[] = []): MustDo[] {
-  const lists = pages.map(text => scoredListings(text, destination, region));
+// A district sight that the city's own page also names (its intro prose, a World Heritage list) is one of the famous ones,
+// so it ranks above the many district listings that tie on "has a Wikidata id and a description".
+export function mergeDistrictListings(pages: string[], destination: Pick<Destination, 'name' | 'country'>, region: string, base: MustDo[] = [], mainText = ''): MustDo[] {
+  const main = ` ${normalize(plainText(mainText))} `;
+  const named = (item: MustDo) => { const key = normalize(item.name); return key.length > 3 && main.includes(` ${key} `); };
+  const lists = pages.map(text => scoredListings(text, destination, region).map(entry => named(entry.item) ? { ...entry, score: entry.score + 4 } : entry));
   const turns: Scored[] = []; const seen = new Set(base.map(item => item.id));
   for (let i = 0; lists.some(list => i < list.length); i++) for (const list of lists) {
     const entry = list[i]; if (entry && !seen.has(entry.item.id)) { seen.add(entry.item.id); turns.push(entry); }
@@ -155,7 +159,7 @@ export function fetchWikivoyageMustDos(destination: Destination): Promise<Wikivo
         const more = await fetchPages(districts).catch(() => null);
         if (more?.length) {
           more.sort((a, b) => districts.indexOf(a.title) - districts.indexOf(b.title));
-          result.items = mergeDistrictListings(more.map(contentOf), destination, region, result.items);
+          result.items = mergeDistrictListings(more.map(contentOf), destination, region, result.items, text);
           result.districts = more.length;
         }
       }
